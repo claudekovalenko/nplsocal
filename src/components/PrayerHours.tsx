@@ -41,12 +41,17 @@ export default function PrayerHours() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<PrayerHour | null>(null);
+  /** False until the database has the prayer table (supabase/2026-12-04_prayer_slots.sql). */
+  const [open, setOpen] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
       setCounts(await fetchPrayerCounts(PUSH_EVENT_ID));
-    } catch {
-      // No table yet, or no signal: keep what we have.
+      setOpen(true);
+    } catch (e) {
+      // The database answered but has no prayer table yet: sign-ups wait.
+      // No signal: keep what we have.
+      if (navigator.onLine && (e as { code?: string })?.code) setOpen(false);
     }
   }, []);
   useEffect(() => {
@@ -158,7 +163,7 @@ export default function PrayerHours() {
                   type="button"
                   data-hour={h}
                   aria-pressed={isPicked}
-                  disabled={isMine}
+                  disabled={isMine || !open}
                   onClick={() => {
                     setPicked(isPicked ? null : h);
                     setProblem(null);
@@ -191,7 +196,10 @@ export default function PrayerHours() {
           })}
         </ul>
 
-        {picked !== null && (
+        {!open && (
+          <p className="mt-5 border-t border-line pt-5 text-sm text-muted">Sign-ups open soon. Check back in a day or two.</p>
+        )}
+        {open && picked !== null && (
           <form onSubmit={submit} className="mt-5 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-end">
             <label className="block flex-1">
               <span className="eyebrow">
