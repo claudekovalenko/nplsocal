@@ -96,7 +96,8 @@ export default function Home() {
               All events <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {/* As many columns as events (up to three), so a short list never leaves a hole. */}
+          <div className={`mt-10 grid gap-5 ${featured.length >= 3 ? 'md:grid-cols-3' : featured.length === 2 ? 'md:grid-cols-2' : 'max-w-md'}`}>
             {featured.map((e) => (
               <NextCard key={e.id} event={e} />
             ))}
