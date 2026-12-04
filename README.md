@@ -174,6 +174,25 @@ in the Supabase SQL editor (it is also in `schema.sql`). Until the table exists
 the map shows the regions only and added places wait on the phone. Fixed spots
 the hosts choose in advance can still go in `outreach.spots` in `push.ts`.
 
+### Prayer hours (Push page)
+
+The Push page's **Prayer hours** section lets anyone take a one-hour slot on
+any push day and commit to pray then, so prayer covers the push around the
+clock. They pick a day and an hour, type a first name and press **Commit to
+this hour**. Their hours are listed at the top with **Calendar** (an .ics file
+with a reminder 15 minutes before), **Google** and **Cancel**.
+
+Everyone sees how many people hold each hour and how many hours of the day are
+covered, never who. Names are only visible to admins, in the `npl_prayer_slots`
+table. A commitment keeps a private token on the phone that made it, which is
+what lets that phone cancel it (`npl_prayer_cancel`); the counts come from
+`npl_prayer_counts`.
+
+Run `supabase/2026-12-04_prayer_slots.sql` once in the Supabase SQL editor (it
+is also in `schema.sql`). The wording, the hours offered, the hoped-for number
+of people per hour and the short prayer guide are in `push.prayer` in
+`src/content/push.ts`.
+
 ### The tracker
 
 `/tracker` is a section of its own (in the menu, the phone tab bar and the app

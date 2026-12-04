@@ -113,6 +113,26 @@ export const push = {
     more: 'And more.',
   },
 
+  /**
+   * Prayer hours: people take a one-hour slot on a push day and commit to pray
+   * then, so prayer covers the whole push around the clock. The days are the
+   * schedule's days; `hours` lists which hours of each day are offered (0–23,
+   * Pacific). `goal` is how many people each hour hopes for.
+   */
+  prayer: {
+    title: 'Cover the push in prayer.',
+    lead: 'Take one hour during the push to pray for the teams and the city, from wherever you are. Pick a day and an hour, add your first name, and commit.',
+    hours: Array.from({ length: 24 }, (_, i) => i),
+    goal: 2,
+    guide: [
+      'Thank God for the people of Los Angeles and Orange County.',
+      'Ask the Lord of the harvest to send out workers (Luke 10:2).',
+      'Pray for the teams in the field: boldness, clarity and protection.',
+      'Ask God to lead the teams to houses of peace.',
+      'Pray for the people who heard the gospel to follow Jesus.',
+    ],
+  },
+
   stay: [
     'There are hotels and Airbnbs within a 3-mile radius of Neighbors and Nations (6575 Crescent Ave, Buena Park, CA 90620).',
     'Or stay with a friend!',

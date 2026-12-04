@@ -12,6 +12,7 @@ import { useLiveSpots } from '@/hooks/useLiveSpots';
 import { VenueAddress, venueName } from '@/components/EventCard';
 import { AddToCalendar } from '@/components/EventActions';
 import InterestForm from '@/components/InterestForm';
+import PrayerHours from '@/components/PrayerHours';
 
 
 
@@ -80,6 +81,7 @@ function Block({
 
 const NAV = [
   ['schedule', 'Schedule'],
+  ['prayer', 'Prayer hours'],
   ['map', 'Live map'],
   ['about', 'About'],
   ['faq', 'FAQ'],
@@ -195,6 +197,11 @@ export default function Push() {
             <DayCard key={d.date} day={d} />
           ))}
         </ol>
+      </Block>
+
+      {/* Prayer hours: one hour each, around the clock through the push. */}
+      <Block id="prayer" eyebrow="Prayer hours" title={push.prayer.title} lead={push.prayer.lead} tint>
+        <PrayerHours />
       </Block>
 
       {/* Live: where the teams are and what is happening, in one place. Teams

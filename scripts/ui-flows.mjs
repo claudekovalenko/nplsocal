@@ -316,6 +316,20 @@ await page.goto(BASE + '/track/new', { waitUntil: 'networkidle' });
 const trackForm = await page.locator('form input').count();
 check('tracker offers a group form', trackForm > 0, `${trackForm} fields`);
 
+// 7. Prayer hours: commit to an hour on a push day, then cancel it.
+await page.goto(BASE + '/push#prayer', { waitUntil: 'networkidle' });
+await page.locator('[data-hour="3"]').click();
+await page.locator('#prayer input').fill('Audit');
+await page.getByRole('button', { name: 'Commit to this hour' }).click();
+await page.locator('[data-mine]').first().waitFor({ timeout: 5000 }).catch(() => {});
+const held = await page.locator('[data-mine]').count();
+const slotText = (await page.locator('[data-hour="3"]').innerText()).replace(/\s+/g, ' ');
+check('committing to a prayer hour lists it as yours', held === 1 && /You/.test(slotText), slotText);
+page.once('dialog', (d) => d.accept());
+await page.locator('[data-mine]').getByRole('button', { name: 'Cancel' }).click();
+await page.waitForTimeout(300);
+check('a prayer hour can be cancelled', (await page.locator('[data-mine]').count()) === 0);
+
 check('no uncaught errors during journeys', jsErrors.length === 0, jsErrors.join(' | '));
 
 await browser.close();
