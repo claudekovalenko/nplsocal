@@ -100,7 +100,7 @@ const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}
 export function hourIcs(h: PrayerHour, title: string, details: string) {
   const s = startUtc(h.day, h.hour);
   const e = new Date(s.getTime() + 3600_000);
-  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
