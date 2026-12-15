@@ -262,9 +262,16 @@ await page.waitForTimeout(1200);
 const reportDone = ((await page.textContent('#report')) || '').match(/Report received|Saved on your phone/);
 check('daily report submits', !!reportDone, reportDone?.[0]);
 
-// Add a place: tap the map, the region fills in, and it saves (on the device
-// here, since the audit build has no database).
+// Add a place: two taps, region then Add. The map is optional and still pins
+// a spot when opened. Saved on the device here, since the audit build has no database.
 await page.goto(BASE + '/tracker?tool=spot', { waitUntil: 'networkidle' });
+await page.locator('#spot').getByRole('button', { name: 'Long Beach' }).click();
+await page.getByRole('button', { name: /Add to the map/ }).click();
+await page.waitForTimeout(800);
+const quickDone = ((await page.textContent('#spot')) || '').match(/On the map|Saved on your phone/);
+check('a place can be added with just a region', !!quickDone, quickDone?.[0]);
+await page.getByRole('button', { name: /Add another place/ }).click();
+await page.getByRole('button', { name: /Pick on map/ }).click();
 const pickMap = page.locator('#spot svg[role="img"]');
 await pickMap.waitFor();
 await pickMap.scrollIntoViewIfNeeded();

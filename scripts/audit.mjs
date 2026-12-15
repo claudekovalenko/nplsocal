@@ -87,7 +87,7 @@ let failed = false;
 // ── Pass one: no database. Everything is open, forms write to the device. ──
 console.log('Building without database credentials, so form tests stay local...');
 const local = await buildAndServe({
-  env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+  env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', VITE_NPL_API: 'off' },
   outDir: 'dist',
 });
 if (!local) process.exit(1);
@@ -103,6 +103,7 @@ const gated = await buildAndServe({
     // Not the real project: these only have to be non-empty for the app to
     // switch into shared mode and put sign-in in front of private pages.
     VITE_SUPABASE_URL: 'https://audit.invalid',
+    VITE_NPL_API: 'off',
     VITE_SUPABASE_ANON_KEY: 'audit-anon-key',
   },
   outDir: 'dist-gated',
