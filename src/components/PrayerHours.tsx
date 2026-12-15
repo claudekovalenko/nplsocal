@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CalendarPlus, Check, X } from 'lucide-react';
-import { push, PUSH_EVENT_ID } from '@/content/push';
+import { followUp, push, PUSH_EVENT_ID } from '@/content/push';
 import { dayLabel, todayPacific } from '@/lib/format';
 import {
   cancelHour,
@@ -9,6 +9,7 @@ import {
   fetchPrayerCounts,
   hourGoogleUrl,
   hourIcs,
+  hourEmail,
   hourRange,
   myHours,
   PRAYER_NAME_MAX,
@@ -41,8 +42,12 @@ export default function PrayerHours() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<PrayerHour | null>(null);
-  /** False until the database has the prayer table (supabase/2026-12-04_prayer_slots.sql). */
+  /**
+   * False until the database has the prayer table (supabase/RUN-ME-prayer-hours-and-places.sql).
+   * Until then sign-ups still work: they go out by email instead.
+   */
   const [open, setOpen] = useState(true);
+  const byEmail = !open;
 
   const refresh = useCallback(async () => {
     try {
@@ -69,7 +74,9 @@ export default function PrayerHours() {
     setBusy(true);
     setProblem(null);
     try {
-      const h = await commitHour(PUSH_EVENT_ID, day, picked, name);
+      const h = await commitHour(PUSH_EVENT_ID, day, picked, name, byEmail ? 'email' : undefined);
+      // No database yet: hand the sign-up to the phone's email app, written out.
+      if (h.via) window.location.href = hourEmail(followUp.sendTo, h, dayLabel(h.day));
       try {
         localStorage.setItem(NAME_KEY, name.trim());
       } catch {}
@@ -88,6 +95,7 @@ export default function PrayerHours() {
     if (!confirm(`Cancel your hour on ${dayLabel(h.day)}, ${hourRange(h.hour)}?`)) return;
     try {
       await cancelHour(h);
+      if (h.via) window.location.href = hourEmail(followUp.sendTo, h, dayLabel(h.day), true);
       setMine(myHours(PUSH_EVENT_ID));
       if (justAdded?.id === h.id) setJustAdded(null);
       await refresh();
@@ -110,7 +118,11 @@ export default function PrayerHours() {
                 <li key={h.id} data-mine className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <span>
                     {dayLabel(h.day)} · <span className="tabular-nums">{hourRange(h.hour)}</span>
-                    {justAdded?.id === h.id && <span className="ml-2 text-sm text-accent">Committed. Thank you!</span>}
+                    {justAdded?.id === h.id && (
+                      <span className="ml-2 text-sm text-accent">
+                        {h.via ? 'Now press send in your email to confirm it.' : 'Committed. Thank you!'}
+                      </span>
+                    )}
                   </span>
                   <span className="flex flex-wrap gap-2">
                     <a href={icsHref(h)} download={`prayer-hour-${h.day}-${h.hour}.ics`} className="btn-ghost h-9 px-3">
@@ -163,7 +175,7 @@ export default function PrayerHours() {
                   type="button"
                   data-hour={h}
                   aria-pressed={isPicked}
-                  disabled={isMine || !open}
+                  disabled={isMine}
                   onClick={() => {
                     setPicked(isPicked ? null : h);
                     setProblem(null);
@@ -196,11 +208,8 @@ export default function PrayerHours() {
           })}
         </ul>
 
-        {!open && (
-          <p className="mt-5 border-t border-line pt-5 text-sm text-muted">Sign-ups open soon. Check back in a day or two.</p>
-        )}
-        {open && picked !== null && (
-          <form onSubmit={submit} className="mt-5 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-end">
+        {picked !== null && (
+          <form onSubmit={submit} className="mt-5 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:flex-wrap sm:items-end">
             <label className="block flex-1">
               <span className="eyebrow">
                 {dayLabel(day)}, {hourRange(picked)} · your first name
@@ -218,6 +227,11 @@ export default function PrayerHours() {
             <button type="submit" className="btn-primary min-w-40" disabled={busy || !name.trim()}>
               {busy ? 'Saving…' : 'Commit to this hour'}
             </button>
+            {byEmail && (
+              <p className="text-xs text-faint sm:basis-full">
+                Opens your email to {followUp.sendTo} with your hour written out. Press send there to confirm.
+              </p>
+            )}
           </form>
         )}
         {problem && (
@@ -225,7 +239,11 @@ export default function PrayerHours() {
             {problem}
           </p>
         )}
-        <p className="mt-4 text-xs text-faint">Only the organizers see names. Everyone else sees how many people are praying each hour.</p>
+        <p className="mt-4 text-xs text-faint">
+          {byEmail
+            ? 'Only the organizers see names.'
+            : 'Only the organizers see names. Everyone else sees how many people are praying each hour.'}
+        </p>
       </div>
 
       <details className="group card p-5">

@@ -19,6 +19,8 @@ export interface PrayerHour {
   /** 0–23, Pacific. */
   hour: number;
   name: string;
+  /** Sent by email because the database had no prayer table yet. */
+  via?: 'email';
 }
 
 /** Same as the CHECK constraint in the schema. */
@@ -65,9 +67,15 @@ export const countFor = (counts: Record<string, number>, day: string, hour: numb
 
 const token = () => uid() + uid() + uid();
 
-export async function commitHour(eventId: string, day: string, hour: number, name: string): Promise<PrayerHour> {
-  const h: PrayerHour = { id: uid(), token: token(), eventId, day, hour, name: name.trim().slice(0, PRAYER_NAME_MAX) };
-  if (isShared) {
+export async function commitHour(
+  eventId: string,
+  day: string,
+  hour: number,
+  name: string,
+  via?: 'email',
+): Promise<PrayerHour> {
+  const h: PrayerHour = { id: uid(), token: token(), eventId, day, hour, name: name.trim().slice(0, PRAYER_NAME_MAX), via };
+  if (isShared && !via) {
     const { error } = await supabase()
       .from('npl_prayer_slots')
       .insert({ id: h.id, token: h.token, event_id: eventId, day, hour, name: h.name });
@@ -78,11 +86,23 @@ export async function commitHour(eventId: string, day: string, hour: number, nam
 }
 
 export async function cancelHour(h: PrayerHour): Promise<void> {
-  if (isShared) {
+  if (isShared && !h.via) {
     const { error } = await supabase().rpc('npl_prayer_cancel', { p_id: h.id, p_token: h.token });
     if (error) throw error;
   }
   saveMine(allMine().filter((x) => x.id !== h.id));
+}
+
+/**
+ * Until the database has the prayer table, a commitment goes out as an email
+ * the person sends from their own phone. Same for taking one back.
+ */
+export function hourEmail(to: string, h: PrayerHour, label: string, cancel = false) {
+  const subject = `${cancel ? 'Cancel prayer hour' : 'Prayer hour'}: ${label}, ${hourRange(h.hour)} · ${h.name}`;
+  const body = cancel
+    ? `Please take me off this prayer hour.\n\nName: ${h.name}\nDay: ${label}\nHour: ${hourRange(h.hour)} (Pacific)`
+    : `I'm committing to pray for this hour of the push.\n\nName: ${h.name}\nDay: ${label}\nHour: ${hourRange(h.hour)} (Pacific)`;
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 /** "3pm", "12am". */
