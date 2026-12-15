@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSpots, type Spot } from '@/lib/spotsStore';
-import { isShared } from '@/lib/supabaseClient';
+import { hasApi } from '@/lib/nplApi';
 
 /**
  * Outreach spots, kept current the same way as the live totals: every 30
@@ -18,7 +18,7 @@ export function useLiveSpots(eventIds: string[]) {
   const timer = useRef<number>();
 
   const refresh = useCallback(async () => {
-    if (!isShared || !navigator.onLine) return;
+    if (!hasApi || !navigator.onLine) return;
     try {
       setSpots(await fetchSpots(key.split('+')));
       setReady(true);
@@ -28,7 +28,7 @@ export function useLiveSpots(eventIds: string[]) {
   }, [key]);
 
   useEffect(() => {
-    if (!isShared) return;
+    if (!hasApi) return;
     let stopped = false;
     const schedule = () => {
       window.clearTimeout(timer.current);

@@ -44,6 +44,16 @@ export function regionAt(lat: number, lon: number): string {
   return i === undefined || bd > 25 ** 2 ? 'Other' : pushRegions[i];
 }
 
+/** The middle of a push region, for a place added without a pin. Null for "Other". */
+export function regionCenter(region: string): [number, number] | null {
+  const i = (pushRegions as readonly string[]).indexOf(region);
+  if (i < 0) return null;
+  const list = SHAPES.filter((s) => REGION_OF.get(s.i) === i);
+  if (!list.length) return null;
+  const [x, y] = list.reduce((a, s) => [a[0] + mid(s)[0] / list.length, a[1] + mid(s)[1] / list.length], [0, 0]);
+  return UNPROJ([x, y]);
+}
+
 interface Pin {
   key: string;
   name: string;

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, CloudOff } from 'lucide-react';
+import { CheckCircle2, CloudOff, Minus, Plus } from 'lucide-react';
 import { dayLabel, isoDay } from '@/lib/format';
 import { emptyReport, submitReport, type PushReport } from '@/lib/pushStore';
 import { LIMITS } from '@/lib/limits';
@@ -11,6 +11,17 @@ const COUNTS: { key: keyof PushReport; label: string; hint: string }[] = [
   { key: 'baptized', label: 'Baptized', hint: '' },
   { key: 'groupsStarted', label: 'Groups started', hint: '' },
 ];
+
+/** Your name and area, kept on this phone so the next report is already filled in. */
+const WHO = 'npl:reporter';
+function remembered(): Partial<PushReport> {
+  try {
+    const w = JSON.parse(localStorage.getItem(WHO) ?? '{}');
+    return { reporter: String(w.reporter ?? ''), area: String(w.area ?? '') };
+  } catch {
+    return {};
+  }
+}
 
 /**
  * End-of-day report from a team in the field. Short on purpose: five numbers
@@ -31,18 +42,21 @@ export default function PushReportForm({
 }) {
   // Pacific, not UTC: reports come in after 4pm, when UTC is already tomorrow.
   const today = isoDay(new Date().toISOString());
-  const [form, setForm] = useState<PushReport>(() =>
-    emptyReport(eventId, days.includes(today) ? today : days[0]),
-  );
+  const [form, setForm] = useState<PushReport>(() => ({
+    ...emptyReport(eventId, days.includes(today) ? today : days[0]),
+    ...remembered(),
+  }));
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'queued'>('idle');
 
   const set = <K extends keyof PushReport>(k: K, v: PushReport[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const num = (k: keyof PushReport) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    set(k, Math.max(0, Number(e.target.value) || 0) as never);
+  const setNum = (k: keyof PushReport, n: number) => set(k, Math.min(LIMITS.count, Math.max(0, Math.round(n) || 0)) as never);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setState('sending');
+    try {
+      localStorage.setItem(WHO, JSON.stringify({ reporter: form.reporter.trim(), area: form.area.trim() }));
+    } catch {}
     const { queued } = await submitReport({ ...form, eventId: eventFor ? eventFor(form.day) : form.eventId });
     setState(queued ? 'queued' : 'sent');
     if (!queued) onSent?.();
@@ -65,7 +79,7 @@ export default function PushReportForm({
         <button
           className="btn-secondary mt-6"
           onClick={() => {
-            setForm(emptyReport(eventId, form.day));
+            setForm({ ...emptyReport(eventId, form.day), ...remembered() });
             setState('idle');
           }}
         >
@@ -100,22 +114,46 @@ export default function PushReportForm({
 
       <fieldset>
         <legend className="eyebrow">Today's numbers</legend>
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {COUNTS.map((c) => (
-            <label key={String(c.key)} className="block">
-              <span className="block text-sm">{c.label}</span>
-              <input
-                type="number"
-                min={0}
-                inputMode="numeric"
-                className="field mt-1.5 text-center text-lg"
-                max={LIMITS.count}
-                value={form[c.key] as number}
-                onChange={num(c.key)}
-              />
-              {c.hint && <span className="mt-1 block text-[11px] leading-tight text-faint">{c.hint}</span>}
-            </label>
-          ))}
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {COUNTS.map((c) => {
+            const v = form[c.key] as number;
+            return (
+              <div key={String(c.key)} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
+                <label htmlFor={`count-${String(c.key)}`} className="min-w-0 flex-1">
+                  <span className="block text-sm">{c.label}</span>
+                  {c.hint && <span className="block text-[11px] leading-tight text-faint">{c.hint}</span>}
+                </label>
+                <button
+                  type="button"
+                  aria-label={`One fewer: ${c.label}`}
+                  onClick={() => setNum(c.key, v - 1)}
+                  disabled={v <= 0}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong text-muted transition hover:text-fg disabled:opacity-30"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <input
+                  id={`count-${String(c.key)}`}
+                  type="number"
+                  min={0}
+                  max={LIMITS.count}
+                  inputMode="numeric"
+                  className="w-14 bg-transparent text-center text-xl tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                  value={v}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setNum(c.key, Number(e.target.value))}
+                />
+                <button
+                  type="button"
+                  aria-label={`One more: ${c.label}`}
+                  onClick={() => setNum(c.key, v + 1)}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-fg text-bg transition hover:opacity-90"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
 

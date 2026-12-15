@@ -1,20 +1,20 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react';
-import { CheckCircle2, CloudOff, LocateFixed } from 'lucide-react';
+import { CheckCircle2, CloudOff, LocateFixed, MapPin } from 'lucide-react';
 import { dayLabel, todayPacific } from '@/lib/format';
 import { addSpot } from '@/lib/spotsStore';
 import { followUp } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
-// regionAt lives with the map data; load it with the map, not up front.
-const regionAt = (lat: number, lon: number) => import('@/components/PushMap').then((m) => m.regionAt(lat, lon));
+// Region lookups live with the map data; load them with the map, not up front.
+const mapData = () => import('@/components/PushMap');
 
 // The same box the database checks: Ventura to San Diego, the coast to the desert.
 const inSoCal = (lat: number, lon: number) => lat >= 32.5 && lat <= 35.2 && lon >= -119.6 && lon <= -116.0;
 
 /**
- * Add where your team went. Standing on the spot, one tap on "Use my location"
- * does it; otherwise tap the map. The region fills itself in from the pin. No
- * names, no phone numbers: a place and a day, shown to everyone on the map.
+ * Add where your team went, in two taps: pick the region, press Add. "Use my
+ * location" or the map pins the exact spot if you want; without one the place
+ * sits in the middle of its region. No names, no phone numbers.
  */
 export default function SpotForm({
   days,
@@ -30,23 +30,25 @@ export default function SpotForm({
   const [region, setRegion] = useState('');
   const [place, setPlace] = useState('');
   const [day, setDay] = useState(days.includes(today) ? today : days[0]);
+  const [showMap, setShowMap] = useState(false);
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'queued'>('idle');
 
   const pin = async (lat: number, lon: number) => {
     if (!inSoCal(lat, lon)) {
-      setProblem('That is outside Southern California. Tap where your team went on the map.');
+      setProblem('That is outside Southern California. Pick the region instead.');
       return;
     }
     setProblem(null);
     setPoint([lat, lon]);
-    setRegion(await regionAt(lat, lon));
+    const r = (await mapData()).regionAt(lat, lon);
+    if (r !== 'Other' || !region) setRegion(r);
   };
 
   const locate = () => {
     if (!('geolocation' in navigator)) {
-      setProblem('This phone cannot share its location. Tap the map instead.');
+      setProblem('This phone cannot share its location. Just pick the region.');
       return;
     }
     setLocating(true);
@@ -60,8 +62,8 @@ export default function SpotForm({
         setLocating(false);
         setProblem(
           err.code === err.PERMISSION_DENIED
-            ? 'Location is turned off for this site. Tap the map instead, or allow location in your browser settings.'
-            : 'Could not find your location just now. Tap the map instead.',
+            ? 'Location is off for this site. Just pick the region — that is enough.'
+            : 'Could not find your location just now. Just pick the region — that is enough.',
         );
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
@@ -70,8 +72,10 @@ export default function SpotForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!point) {
-      setProblem('Use your location or tap the map first.');
+    let at = point;
+    if (!at && region) at = (await mapData()).regionCenter(region);
+    if (!at) {
+      setProblem(region === 'Other' ? 'For "Other", use your location or tap the map.' : 'Pick the region you were in.');
       return;
     }
     setState('sending');
@@ -80,8 +84,8 @@ export default function SpotForm({
       day,
       region: region || 'Other',
       place: place.trim(),
-      lat: point[0],
-      lon: point[1],
+      lat: at[0],
+      lon: at[1],
     });
     setState(queued ? 'queued' : 'sent');
     if (!queued) onAdded?.();
@@ -97,9 +101,7 @@ export default function SpotForm({
         )}
         <h3 className="mt-4 text-2xl">{state === 'sent' ? 'On the map.' : 'Saved on your phone.'}</h3>
         <p className="mt-2 text-sm text-muted">
-          {state === 'sent'
-            ? 'Everyone following the push can see it now.'
-            : 'It will go onto the map by itself as soon as it can.'}
+          {state === 'sent' ? 'Everyone following the push can see it now.' : 'It will go onto the map by itself as soon as it can.'}
         </p>
         <button
           type="button"
@@ -107,7 +109,6 @@ export default function SpotForm({
           onClick={() => {
             setPoint(null);
             setPlace('');
-            setRegion('');
             setState('idle');
           }}
         >
@@ -119,30 +120,27 @@ export default function SpotForm({
 
   return (
     <form onSubmit={submit} className="card space-y-6 p-6 md:p-8">
-      <div>
-        <span className="eyebrow">Where you are</span>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={locate} className="btn-primary" disabled={locating}>
-            <LocateFixed className="h-4 w-4" /> {locating ? 'Finding you…' : 'Use my location'}
-          </button>
-          <span className="text-sm text-muted">or tap the map</span>
+      <fieldset>
+        <legend className="eyebrow">Region</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {followUp.regions.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={region === r}
+              onClick={() => {
+                setRegion(r);
+                setProblem(null);
+              }}
+              className={`min-h-10 rounded-full border px-3.5 text-sm transition ${
+                region === r ? 'border-fg bg-fg text-bg' : 'border-line-strong text-muted hover:text-fg'
+              }`}
+            >
+              {r}
+            </button>
+          ))}
         </div>
-        <div className="mt-4">
-          <Suspense fallback={<div className="h-[min(52vh,420px)] rounded-xl border border-line" />}>
-            <PushMap pick={{ point, onPick: pin }} />
-          </Suspense>
-        </div>
-        {point && (
-          <p className="mt-2 text-sm text-muted">
-            Pinned in <span className="text-fg">{region || '…'}</span>. Tap the map again to move it.
-          </p>
-        )}
-        {problem && (
-          <p role="alert" className="mt-2 text-sm text-red-400">
-            {problem}
-          </p>
-        )}
-      </div>
+      </fieldset>
 
       <div className="grid gap-5 sm:grid-cols-3">
         <label className="block sm:col-span-2">
@@ -167,17 +165,37 @@ export default function SpotForm({
         </label>
       </div>
 
-      {point && (
-        <label className="block">
-          <span className="eyebrow">Region</span>
-          <select className="field mt-2" value={region} onChange={(e) => setRegion(e.target.value)}>
-            {followUp.regions.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div>
+        <span className="eyebrow">Exact spot (optional)</span>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={locate} className="btn-secondary" disabled={locating}>
+            <LocateFixed className="h-4 w-4" /> {locating ? 'Finding you…' : 'Use my location'}
+          </button>
+          <button type="button" onClick={() => setShowMap((v) => !v)} className="btn-secondary" aria-expanded={showMap}>
+            <MapPin className="h-4 w-4" /> {showMap ? 'Hide map' : 'Pick on map'}
+          </button>
+        </div>
+        {point && (
+          <p className="mt-2 text-sm text-muted">
+            Pinned{region ? <> in <span className="text-fg">{region}</span></> : null}.{' '}
+            <button type="button" className="underline underline-offset-2 hover:text-fg" onClick={() => setPoint(null)}>
+              Remove pin
+            </button>
+          </p>
+        )}
+        {showMap && (
+          <div className="mt-4">
+            <Suspense fallback={<div className="h-[min(52vh,420px)] rounded-xl border border-line" />}>
+              <PushMap pick={{ point, onPick: pin }} />
+            </Suspense>
+          </div>
+        )}
+      </div>
+
+      {problem && (
+        <p role="alert" className="text-sm text-red-400">
+          {problem}
+        </p>
       )}
 
       <p className="text-xs text-faint">

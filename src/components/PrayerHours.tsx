@@ -43,8 +43,8 @@ export default function PrayerHours() {
   const [problem, setProblem] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<PrayerHour | null>(null);
   /**
-   * False until the database has the prayer table (supabase/RUN-ME-prayer-hours-and-places.sql).
-   * Until then sign-ups still work: they go out by email instead.
+   * False when the sign-up database cannot be reached though the phone is online.
+   * Sign-ups still work then: they go out by email instead.
    */
   const [open, setOpen] = useState(true);
   const byEmail = !open;
@@ -53,10 +53,10 @@ export default function PrayerHours() {
     try {
       setCounts(await fetchPrayerCounts(PUSH_EVENT_ID));
       setOpen(true);
-    } catch (e) {
-      // The database answered but has no prayer table yet: sign-ups wait.
+    } catch {
+      // Online but the database is not answering: take sign-ups by email.
       // No signal: keep what we have.
-      if (navigator.onLine && (e as { code?: string })?.code) setOpen(false);
+      if (navigator.onLine) setOpen(false);
     }
   }, []);
   useEffect(() => {

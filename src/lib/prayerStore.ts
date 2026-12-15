@@ -1,9 +1,9 @@
-import { isShared, supabase } from './supabaseClient';
+import { apiGet, apiPost, hasApi } from './nplApi';
 import { uid } from './pushStore';
 
 /**
  * Prayer hours: people commit to pray for one hour during the push.
- * Table: npl_prayer_slots (supabase/2026-12-04_prayer_slots.sql).
+ * Stored in the tracker's own database (see nplApi).
  *
  * The page only ever reads counts. A commitment keeps its id and a private
  * token on this phone, which is all it takes to cancel it again. With no
@@ -53,13 +53,12 @@ const allMine = (): PrayerHour[] => {
 /** How many people hold each hour, keyed "YYYY-MM-DD#H". */
 export async function fetchPrayerCounts(eventId: string): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
-  if (!isShared) {
+  if (!hasApi) {
     for (const h of myHours(eventId)) out[slotKey(h.day, h.hour)] = (out[slotKey(h.day, h.hour)] ?? 0) + 1;
     return out;
   }
-  const { data, error } = await supabase().rpc('npl_prayer_counts', { p_event_id: eventId });
-  if (error) throw error;
-  for (const r of (data ?? []) as { day: string; hour: number; people: number }[]) out[slotKey(r.day, r.hour)] = Number(r.people);
+  const data = await apiGet<{ day: string; hour: number; people: number }[]>(`prayer?event=${encodeURIComponent(eventId)}`);
+  for (const r of data as { day: string; hour: number; people: number }[]) out[slotKey(r.day, r.hour)] = Number(r.people);
   return out;
 }
 
@@ -75,21 +74,16 @@ export async function commitHour(
   via?: 'email',
 ): Promise<PrayerHour> {
   const h: PrayerHour = { id: uid(), token: token(), eventId, day, hour, name: name.trim().slice(0, PRAYER_NAME_MAX), via };
-  if (isShared && !via) {
-    const { error } = await supabase()
-      .from('npl_prayer_slots')
-      .insert({ id: h.id, token: h.token, event_id: eventId, day, hour, name: h.name });
-    if (error) throw error;
+  if (hasApi && !via) {
+    const ok = await apiPost('prayer', { id: h.id, token: h.token, event_id: eventId, day, hour, name: h.name });
+    if (!ok) throw new Error('Prayer hour refused');
   }
   saveMine([...allMine(), h]);
   return h;
 }
 
 export async function cancelHour(h: PrayerHour): Promise<void> {
-  if (isShared && !h.via) {
-    const { error } = await supabase().rpc('npl_prayer_cancel', { p_id: h.id, p_token: h.token });
-    if (error) throw error;
-  }
+  if (hasApi && !h.via) await apiPost('prayer/cancel', { id: h.id, token: h.token });
   saveMine(allMine().filter((x) => x.id !== h.id));
 }
 

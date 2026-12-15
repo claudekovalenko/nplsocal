@@ -1,10 +1,10 @@
-import { isShared, supabase } from './supabaseClient';
+import { apiGet, apiPost, hasApi } from './nplApi';
 import { uid } from './pushStore';
 
 /**
  * Outreach spots: where teams went, pinned from the field and shown live on
  * the Push map. Public by design: a place and a day, never a name or number.
- * Table: npl_push_spots (supabase/2026-11-24_push_spots.sql).
+ * Stored in the tracker's own database (see nplApi).
  */
 export interface Spot {
   id: string;
@@ -49,13 +49,12 @@ function writeQueue(list: Spot[]) {
 
 export const pendingSpots = () => readQueue().length;
 
-/** One at a time; a duplicate key means it already arrived (the reply was lost). */
+/** One at a time; resending an id is harmless. A refused row is dropped, a network failure retried. */
 async function send(list: Spot[]): Promise<Spot[]> {
   const left: Spot[] = [];
   for (const s of list) {
     try {
-      const { error } = await supabase().from('npl_push_spots').insert(row(s));
-      if (error && error.code !== '23505') left.push(s);
+      await apiPost('spots', row(s));
     } catch {
       left.push(s);
     }
@@ -65,7 +64,7 @@ async function send(list: Spot[]): Promise<Spot[]> {
 
 let flushing: Promise<void> | null = null;
 export function flushSpots(): Promise<void> {
-  if (!isShared) return Promise.resolve();
+  if (!hasApi) return Promise.resolve();
   flushing ??= (async () => {
     const queued = readQueue();
     writeQueue([]);
@@ -78,7 +77,7 @@ export function flushSpots(): Promise<void> {
 /** Add a spot. Saved on the phone first if there is no signal, or no table yet. */
 export async function addSpot(spot: Omit<Spot, 'id'>): Promise<{ queued: boolean; spot: Spot }> {
   const s: Spot = { ...spot, id: uid(), lat: coarse(spot.lat), lon: coarse(spot.lon) };
-  if (!isShared) {
+  if (!hasApi) {
     writeQueue([...readQueue(), s]);
     return { queued: true, spot: s };
   }
@@ -93,24 +92,18 @@ export async function addSpot(spot: Omit<Spot, 'id'>): Promise<{ queued: boolean
 
 /** Every spot for these events, newest first. */
 export async function fetchSpots(eventIds: string[]): Promise<Spot[]> {
-  if (!isShared) return [];
-  const { data, error } = await supabase()
-    .from('npl_push_spots')
-    .select('id, event_id, day, region, place, lat, lon, created_at')
-    .in('event_id', eventIds)
-    .order('created_at', { ascending: false })
-    .limit(2000);
-  if (error) throw error;
-  return (data ?? []).map(
-    (r: { id: string; event_id: string; day: string; region: string; place: string; lat: number; lon: number; created_at: string }) => ({
-      id: r.id,
-      eventId: r.event_id,
-      day: r.day,
-      region: r.region,
-      place: r.place,
-      lat: r.lat,
-      lon: r.lon,
-      createdAt: r.created_at,
-    }),
-  );
+  if (!hasApi) return [];
+  const data = await apiGet<
+    { id: string; event_id: string; day: string; region: string; place: string; lat: number; lon: number; created_at: string }[]
+  >(`spots?events=${eventIds.map(encodeURIComponent).join(',')}`);
+  return data.map((r) => ({
+    id: r.id,
+    eventId: r.event_id,
+    day: r.day,
+    region: r.region,
+    place: r.place,
+    lat: r.lat,
+    lon: r.lon,
+    createdAt: r.created_at,
+  }));
 }

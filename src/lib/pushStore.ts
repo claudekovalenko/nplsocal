@@ -1,4 +1,5 @@
 import { isShared, supabase } from './supabaseClient';
+import { apiGet, apiPost, hasApi } from './nplApi';
 
 export interface PushReport {
   id: string;
@@ -137,6 +138,23 @@ const interestRow = (i: Interest) => ({
  * duplicates in the database would need read access the public does not have.)
  * Returns the rows that still need sending.
  */
+/**
+ * Reports go to the tracker's own database (nplApi). Sending the same id twice
+ * is harmless there, so a resend after a lost reply just counts once. A row
+ * the server refuses outright (400) is dropped rather than retried forever.
+ */
+async function sendReports(rows: PushReport[]): Promise<PushReport[]> {
+  const left: PushReport[] = [];
+  for (const r of rows) {
+    try {
+      await apiPost('reports', reportRow(r));
+    } catch {
+      left.push(r);
+    }
+  }
+  return left;
+}
+
 async function insertEach<T>(table: string, rows: T[], toRow: (r: T) => object): Promise<T[]> {
   const left: T[] = [];
   for (const r of rows) {
@@ -157,12 +175,12 @@ async function insertEach<T>(table: string, rows: T[], toRow: (r: T) => object):
  */
 export async function submitReport(report: PushReport) {
   const row = { ...report, id: report.id || uid() };
-  if (!isShared) {
+  if (!hasApi) {
     queue(PENDING_REPORTS, row);
     return { queued: true };
   }
   await flushPending();
-  const left = await insertEach('npl_push_reports', [row], reportRow);
+  const left = await sendReports([row]);
   if (left.length) {
     queue(PENDING_REPORTS, row);
     return { queued: true };
@@ -193,13 +211,14 @@ export async function submitInterest(interest: Interest) {
  */
 let flushing: Promise<void> | null = null;
 export function flushPending(): Promise<void> {
-  if (!isShared) return Promise.resolve();
+  if (!hasApi && !isShared) return Promise.resolve();
   // Two calls at once (page load and a submit) must not drain the queue twice.
   flushing ??= (async () => {
-    const reports = drain<PushReport>(PENDING_REPORTS);
-    const interest = drain<Interest>(PENDING_INTEREST);
-    (await insertEach('npl_push_reports', reports, reportRow)).forEach((r) => queue(PENDING_REPORTS, r));
-    (await insertEach('npl_interest', interest, interestRow)).forEach((i) => queue(PENDING_INTEREST, i));
+    if (hasApi) (await sendReports(drain<PushReport>(PENDING_REPORTS))).forEach((r) => queue(PENDING_REPORTS, r));
+    if (isShared) {
+      const interest = drain<Interest>(PENDING_INTEREST);
+      (await insertEach('npl_interest', interest, interestRow)).forEach((i) => queue(PENDING_INTEREST, i));
+    }
   })().finally(() => (flushing = null));
   return flushing;
 }
@@ -208,29 +227,59 @@ export function flushPending(): Promise<void> {
  * Totals per day. Comes from a database function that returns sums only — no
  * names and no stories — so it is safe to show on a public page.
  */
+type TotalsRow = {
+  day: string;
+  conversations: number;
+  gospel_shared: number;
+  responded: number;
+  baptized: number;
+  groups_started: number;
+  reports: number;
+};
+const toTotals = (d: TotalsRow): DayTotals => ({
+  day: d.day,
+  conversations: Number(d.conversations) || 0,
+  gospelShared: Number(d.gospel_shared) || 0,
+  responded: Number(d.responded) || 0,
+  baptized: Number(d.baptized) || 0,
+  groupsStarted: Number(d.groups_started) || 0,
+  reports: Number(d.reports) || 0,
+});
+
+/**
+ * Totals per day: sums only, no names and no stories. New reports live in the
+ * tracker's own database; any sent earlier to the shared Supabase table are
+ * added in when that table answers, so no past report drops out of the count.
+ */
 export async function fetchTotals(eventId: string): Promise<DayTotals[]> {
-  if (!isShared) return [];
-  const { data, error } = await supabase().rpc('npl_push_totals', { p_event_id: eventId });
-  if (error) throw error;
-  return (data ?? []).map(
-    (d: {
-      day: string;
-      conversations: number;
-      gospel_shared: number;
-      responded: number;
-      baptized: number;
-      groups_started: number;
-      reports: number;
-    }) => ({
-      day: d.day,
-      conversations: Number(d.conversations) || 0,
-      gospelShared: Number(d.gospel_shared) || 0,
-      responded: Number(d.responded) || 0,
-      baptized: Number(d.baptized) || 0,
-      groupsStarted: Number(d.groups_started) || 0,
-      reports: Number(d.reports) || 0,
-    }),
-  );
+  if (!hasApi) return [];
+  const [mine, old] = await Promise.all([
+    apiGet<TotalsRow[]>(`totals?event=${encodeURIComponent(eventId)}`),
+    isShared
+      ? Promise.resolve(supabase().rpc('npl_push_totals', { p_event_id: eventId }))
+          .then(({ data, error }) => (error ? [] : ((data ?? []) as TotalsRow[])))
+          .catch(() => [] as TotalsRow[])
+      : Promise.resolve([] as TotalsRow[]),
+  ]);
+  const byDay = new Map<string, DayTotals>();
+  for (const r of [...mine, ...old].map(toTotals)) {
+    const a = byDay.get(r.day);
+    byDay.set(
+      r.day,
+      a
+        ? {
+            day: r.day,
+            conversations: a.conversations + r.conversations,
+            gospelShared: a.gospelShared + r.gospelShared,
+            responded: a.responded + r.responded,
+            baptized: a.baptized + r.baptized,
+            groupsStarted: a.groupsStarted + r.groupsStarted,
+            reports: a.reports + r.reports,
+          }
+        : r,
+    );
+  }
+  return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
 export const sumTotals = (rows: DayTotals[]) =>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchTotals, type DayTotals } from '@/lib/pushStore';
-import { isShared } from '@/lib/supabaseClient';
+import { hasApi } from '@/lib/nplApi';
 
 export type LiveStatus = 'connecting' | 'live' | 'offline' | 'local';
 
@@ -39,11 +39,11 @@ export function useLiveTotals(eventIds: string | string[]) {
   const cached = useRef(readCache(ids));
   const [rows, setRows] = useState<(DayTotals & { eventId?: string })[]>(cached.current?.rows ?? []);
   const [updatedAt, setUpdatedAt] = useState<number | null>(cached.current?.at ?? null);
-  const [status, setStatus] = useState<LiveStatus>(isShared ? 'connecting' : 'local');
+  const [status, setStatus] = useState<LiveStatus>(hasApi ? 'connecting' : 'local');
   const timer = useRef<number>();
 
   const refresh = useCallback(async () => {
-    if (!isShared) return;
+    if (!hasApi) return;
     if (!navigator.onLine) {
       setStatus('offline');
       return;
@@ -65,7 +65,7 @@ export function useLiveTotals(eventIds: string | string[]) {
   }, [key]);
 
   useEffect(() => {
-    if (!isShared) return;
+    if (!hasApi) return;
     let stopped = false;
     const schedule = () => {
       window.clearTimeout(timer.current);
