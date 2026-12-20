@@ -138,7 +138,7 @@ export default function Push() {
       <section className="relative -mt-[var(--header-h)] overflow-hidden">
         <div className="pointer-events-none absolute inset-0 aurora opacity-70" />
         <div className="container-x relative pb-12 pt-[calc(var(--header-h)_+_2.5rem)] md:pb-16 md:pt-[calc(var(--header-h)_+_4rem)]">
-          <div className="eyebrow">#NoPlaceLeft · Los Angeles</div>
+          <div className="eyebrow">#NoPlaceLeft · Buena Park &amp; North OC</div>
           <h1 className="mt-4 text-5xl leading-[0.95] md:text-7xl">
             {push.name} <span className="text-gradient">{push.year}</span>
           </h1>
@@ -180,7 +180,7 @@ export default function Push() {
         id="teams"
         eyebrow="Teams"
         title="Who is going where."
-        lead={`Every day starts at ${outreach.base.name} in Buena Park. At 12pm each team heads out with its lead. Pick a team and go with them.`}
+        lead={`Everything runs out of ${outreach.base.name} in Buena Park. At 12pm each team heads out with its lead, most of them on foot to the neighborhoods around the church. Pick a team and go with them.`}
         wide
       >
         {teams.length ? (

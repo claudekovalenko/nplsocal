@@ -29,6 +29,17 @@ SHAPES.forEach((s) => {
 
 const mid = (sh: Shape) => [(sh.b[0] + sh.b[2]) / 2, (sh.b[1] + sh.b[3]) / 2];
 
+/** Each postal city at the middle of its ZIP areas, to name places on the close-up map. */
+const CITIES = (() => {
+  const by = new Map<string, number[][]>();
+  for (const s of SHAPES) if (s.c) by.set(s.c, [...(by.get(s.c) ?? []), mid(s)]);
+  return [...by].map(([name, ms]) => ({
+    name,
+    x: ms.reduce((a, m) => a + m[0], 0) / ms.length,
+    y: ms.reduce((a, m) => a + m[1], 0) / ms.length,
+  }));
+})();
+
 /** The push region under a point (nearest ZIP area), or "Other" outside them. */
 export function regionAt(lat: number, lon: number): string {
   const [x, y] = PROJ([lat, lon]);
@@ -77,8 +88,6 @@ export default function PushMap({
   pick?: { point: [number, number] | null; onPick: (lat: number, lon: number) => void };
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  // Opens on the teams (they are close together); "All of LA" shows every region.
-  const [wide, setWide] = useState(false);
   // How wide the map really is on screen, so pins can be sized in pixels.
   const svgRef = useRef<SVGSVGElement>(null);
   const [px, setPx] = useState(640);
@@ -151,18 +160,25 @@ export default function PushMap({
   const [bx, by] = PROJ([outreach.base.lat, outreach.base.lon]);
   const zoomTo = pick ? null : picked;
   const teamXY = useMemo(() => teams.flatMap(teamPins).map((p) => PROJ([p.lat, p.lon])), []);
-  const teamView = !pick && !zoomTo && !wide && teamXY.length > 0;
-  const viewBox = teamView
-    ? (() => {
-        const xs = [...teamXY.map((p) => p[0]), bx];
-        const ys = [...teamXY.map((p) => p[1]), by];
-        const pad = 14;
-        const b = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
-        // Wider than tall, like the box the map sits in.
-        const w = Math.max(b[2] - b[0], (b[3] - b[1]) * 1.6, 60);
-        const h = Math.max(b[3] - b[1], w / 1.6);
-        return `${(b[0] + b[2]) / 2 - w / 2} ${(b[1] + b[3]) / 2 - h / 2} ${w} ${h}`;
-      })()
+  const teamView = !pick && !zoomTo && teamXY.length > 0;
+  // Centered on the church: the push is around Buena Park. The view reaches
+  // the farthest team place within about 13 km; anything farther (a mall day
+  // trip) sits on the edge of the map, pointing the way.
+  const teamBox = useMemo(() => {
+    if (!teamXY.length) return null;
+    const kmPerUnit = (() => {
+      const [x2, y2] = PROJ([outreach.base.lat + 0.1, outreach.base.lon]);
+      return 11.1 / Math.hypot(x2 - bx, y2 - by);
+    })();
+    const near = teamXY.filter(([x, y]) => Math.hypot(x - bx, y - by) * kmPerUnit <= 13);
+    const rx = Math.max(...near.map(([x]) => Math.abs(x - bx)), 20) + 12;
+    const ry = Math.max(...near.map(([, y]) => Math.abs(y - by)), 20) + 12;
+    const w = Math.max(rx * 2, ry * 2 * 1.3);
+    const h = Math.max(ry * 2, w / 1.6);
+    return [bx - w / 2, by - h / 2, w, h];
+  }, [teamXY, bx, by]);
+  const viewBox = teamView && teamBox
+    ? teamBox.join(' ')
     : zoomTo
     ? (() => {
         const list: Shape[] = SHAPES.filter((s) => pushRegions[REGION_OF.get(s.i) ?? -1] === zoomTo);
@@ -200,7 +216,9 @@ export default function PushMap({
         aria-label={
           pick
             ? 'Map of Los Angeles and Orange County: tap where your team went'
-            : 'Map of Los Angeles and Orange County showing the push outreach regions, the check-in, and the places teams have been'
+            : teamXY.length
+              ? 'Map of Buena Park and the nearby cities showing the check-in and where each numbered team is going'
+              : 'Map of Los Angeles and Orange County showing the push outreach regions, the check-in, and the places teams have been'
         }
       >
         {MAP_CONTEXT.map((d, i) => (
@@ -220,7 +238,7 @@ export default function PushMap({
               style={{
                 // Places outside the push stay plain land.
                 fill: i === undefined ? 'var(--land)' : HUES[i % HUES.length],
-                fillOpacity: i === undefined ? 1 : on ? (pick ? 0.22 : 0.38) : 0.1,
+                fillOpacity: i === undefined ? 1 : teamView ? 0.14 : on ? (pick ? 0.22 : 0.38) : 0.1,
                 stroke: 'var(--land-line)',
                 strokeWidth: 0.4,
                 vectorEffect: 'non-scaling-stroke',
@@ -248,21 +266,69 @@ export default function PushMap({
             </g>
           ))}
 
+        {/* City names, so the close-up reads as Buena Park, Anaheim, Cypress… */}
+        {teamView &&
+          (() => {
+            const [vx, vy, vw, vh] = viewBox.split(' ').map(Number);
+            const placed: number[][] = [];
+            return [...CITIES]
+              .sort((a, b2) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b2.x - bx, b2.y - by))
+              .filter((c) => c.x > vx + vw * 0.08 && c.x < vx + vw * 0.92 && c.y > vy + vh * 0.08 && c.y < vy + vh * 0.95)
+              .filter((c) => {
+                if (placed.some(([px2, py2]) => Math.abs(px2 - c.x) < 70 * unit && Math.abs(py2 - c.y) < 18 * unit)) return false;
+                placed.push([c.x, c.y]);
+                return true;
+              })
+              .map((c) => (
+                <text
+                  key={c.name}
+                  x={c.x}
+                  y={c.y}
+                  textAnchor="middle"
+                  className="pointer-events-none select-none fill-fg"
+                  style={{ fontSize: 9.5 * unit, fontWeight: 600, letterSpacing: '0.08em', opacity: 0.5, textTransform: 'uppercase' }}
+                >
+                  {c.name}
+                </text>
+              ));
+          })()}
+
         {/* Where teams have been */}
         {pins
           .filter((p) => !zoomTo || p.region === zoomTo)
           .map((p) => {
             const [x, y] = PROJ([p.lat, p.lon]);
-            if (p.team)
+            if (p.team) {
+              // Beyond the close-up: drawn on its edge, hollow, in the right direction.
+              let [cx, cy] = [x, y];
+              let off = false;
+              if (teamView && teamBox) {
+                const m = 10 * unit;
+                const [vx, vy, vw, vh] = teamBox;
+                const nx = Math.min(Math.max(x, vx + m), vx + vw - m);
+                const ny = Math.min(Math.max(y, vy + m), vy + vh - m);
+                off = nx !== x || ny !== y;
+                [cx, cy] = [nx, ny];
+              }
               return (
-                <g key={p.key} transform={`translate(${x} ${y})`} className="pointer-events-none">
-                  <circle r={8 * unit} style={{ fill: 'var(--hit)', stroke: 'var(--bg)', strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' }} />
-                  <text y={3.4 * unit} textAnchor="middle" style={{ fontSize: 9.5 * unit, fontWeight: 700, fill: 'var(--bg)' }}>
+                <g key={p.key} transform={`translate(${cx} ${cy})`} className="pointer-events-none">
+                  <circle
+                    r={8 * unit}
+                    style={{
+                      fill: off ? 'var(--bg)' : 'var(--hit)',
+                      stroke: off ? 'var(--hit)' : 'var(--bg)',
+                      strokeWidth: 1.5,
+                      strokeDasharray: off ? '2 2' : undefined,
+                      vectorEffect: 'non-scaling-stroke',
+                    }}
+                  />
+                  <text y={3.4 * unit} textAnchor="middle" style={{ fontSize: 9.5 * unit, fontWeight: 700, fill: off ? 'var(--hit)' : 'var(--bg)' }}>
                     {p.team}
                   </text>
-                  <title>{`${p.name} · ${p.note ?? ''}`}</title>
+                  <title>{`${p.name}${off ? ' (farther out)' : ''} · ${p.note ?? ''}`}</title>
                 </g>
               );
+            }
             return (
               <g key={p.key} transform={`translate(${x} ${y})`} className="pointer-events-none">
                 {p.fresh && (
@@ -308,16 +374,13 @@ export default function PushMap({
           </span>
         )}
       </div>
-      {!pick && (zoomTo || teamXY.length > 0) && (
+      {zoomTo && (
         <button
           type="button"
-          onClick={() => {
-            if (zoomTo) setPicked(null);
-            else setWide((w) => !w);
-          }}
+          onClick={() => setPicked(null)}
           className="absolute bottom-3 right-3 rounded-full border border-line bg-elev px-3 py-1.5 text-xs font-semibold transition hover:border-accent hover:text-accent"
         >
-          {zoomTo ? (teamXY.length && !wide ? 'Back to the teams' : 'Whole map') : teamView ? 'All of LA' : 'Zoom to the teams'}
+          {teamXY.length ? 'Back to the teams' : 'Whole map'}
         </button>
       )}
     </div>
@@ -344,8 +407,9 @@ export default function PushMap({
           ))}
         </ol>
       )}
-      {/* Regions as a row of chips under the map: tap one to zoom to it. */}
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      {/* Regions as a row of chips under the map: tap one to zoom to it. The
+          push itself is all around Buena Park, so with teams set these stay away. */}
+      <div className={`mt-3 flex flex-wrap gap-1.5 ${teams.length ? 'hidden' : ''}`}>
         {pushRegions.map((r, i) => {
           const n = pins.filter((p) => p.region === r).length;
           return (
@@ -392,7 +456,11 @@ export default function PushMap({
         </div>
       )}
       <p className="mt-3 text-xs text-faint">
-        {pins.length ? 'Tap a region to zoom in and see each team.' : 'As teams add the places they go, they appear here for everyone.'}
+        {teams.length
+          ? 'Every team starts at the check-in in Buena Park. The numbers match the team cards above.'
+          : pins.length
+            ? 'Tap a region to zoom in and see each team.'
+            : 'As teams add the places they go, they appear here for everyone.'}
       </p>
     </div>
   );

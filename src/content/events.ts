@@ -19,7 +19,7 @@ export const events: Event[] = [
     // dinner and celebration on Jan 2 (schedule from lapush2027.com).
     start: '2026-12-30T18:00:00-08:00',
     end: '2027-01-02T21:00:00-08:00',
-    location: 'Across the L.A. metro',
+    location: 'Buena Park and nearby cities',
     // Teams go out across the metro; everyone checks in here.
     venue: 'Neighbors and Nations',
     description: 'There is no better way to start a new year than with the people of God out sharing the only hope for the world. Free; please register.',
