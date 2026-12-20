@@ -1,13 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MessageCircle, MapPin, CalendarDays, Ticket, Plus } from 'lucide-react';
-import { push, outreach, PUSH_EVENT_ID, type ScheduleDay } from '@/content/push';
+import { MessageCircle, MapPin, Plus, Users, ClipboardList, HeartHandshake, CalendarDays, UserPlus, type LucideIcon } from 'lucide-react';
+import { push, outreach, teams, PUSH_EVENT_ID, type ScheduleDay } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
 import { events } from '@/content';
 import { dayLabel, formatRange } from '@/lib/format';
-import { flushPending, pendingCount, sumTotals } from '@/lib/pushStore';
-import { useLiveTotals, useAgo } from '@/hooks/useLiveTotals';
+import { flushPending, pendingCount } from '@/lib/pushStore';
 import { useLiveSpots } from '@/hooks/useLiveSpots';
 import { VenueAddress, venueName } from '@/components/EventCard';
 import { AddToCalendar } from '@/components/EventActions';
@@ -70,7 +69,7 @@ function Block({
     </div>
   );
   return (
-    <section id={id} className={`scroll-mt-[calc(var(--header-h)_+_3.5rem)] border-t border-line ${tint ? 'bg-elev' : ''}`}>
+    <section id={id} className={`scroll-mt-[calc(var(--header-h)_+_1rem)] border-t border-line ${tint ? 'bg-elev' : ''}`}>
       <div className={`container-x py-14 md:py-20 ${wide ? '' : 'grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-14'}`}>
         {head}
         <div className={wide ? 'mt-10' : 'min-w-0'}>{children}</div>
@@ -79,25 +78,43 @@ function Block({
   );
 }
 
-const NAV = [
-  ['schedule', 'Schedule'],
-  ['prayer', 'Prayer hours'],
-  ['map', 'Live map'],
-  ['about', 'About'],
-  ['faq', 'FAQ'],
-  ['connect', 'Stay connected'],
-] as const;
+/** One of the big buttons at the top: the whole page, one tap each. */
+function BigButton({ to, href, icon: Icon, label, hint, primary = false }: {
+  to?: string;
+  href?: string;
+  icon: LucideIcon;
+  label: string;
+  hint: string;
+  primary?: boolean;
+}) {
+  const cls = `flex min-h-[5.5rem] flex-col justify-between gap-3 rounded-2xl border p-4 transition ${
+    primary ? 'border-transparent bg-fg text-bg hover:opacity-90' : 'border-line-strong bg-bg/60 hover:border-fg/40 hover:bg-fg/5'
+  }`;
+  const inner = (
+    <>
+      <Icon className="h-5 w-5" strokeWidth={1.75} />
+      <span>
+        <span className="block font-medium leading-tight">{label}</span>
+        <span className={`mt-0.5 block text-xs ${primary ? 'opacity-70' : 'text-muted'}`}>{hint}</span>
+      </span>
+    </>
+  );
+  if (to) return <Link to={to} className={cls}>{inner}</Link>;
+  return (
+    <a href={href} className={cls} {...(href?.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>
+      {inner}
+    </a>
+  );
+}
 
 export default function Push() {
   const event = events.find((e) => e.id === PUSH_EVENT_ID);
   const [queued, setQueued] = useState(0);
-  const { rows, status, updatedAt } = useLiveTotals(PUSH_EVENT_ID);
   const { spots } = useLiveSpots([PUSH_EVENT_ID]);
-  const ago = useAgo(updatedAt);
-  const all = sumTotals(rows);
   const navigate = useNavigate();
-  // Hosting and where to stay are questions people ask too: one list, not three boxes.
+  // Everything people ask, in one list: what a push is, who hosts, where to stay.
   const faqs = [
+    { q: 'What is a PUSH?', a: `${push.what.lead} ${push.what.focus.map((f) => `${f.word}: ${f.text}`).join(' ')}` },
     { q: 'Who is hosting the push?', a: `${push.hosts.lead} ${push.hosts.names.join(', ')}. ${push.hosts.more}` },
     { q: 'Where should we stay?', a: push.stay.join(' ') },
     ...push.faq,
@@ -117,7 +134,7 @@ export default function Push() {
 
   return (
     <>
-      {/* Hero. Runs up behind the floating header, like the homepage's. */}
+      {/* Hero: the name, when and where, then a button for everything. */}
       <section className="relative -mt-[var(--header-h)] overflow-hidden">
         <div className="pointer-events-none absolute inset-0 aurora opacity-70" />
         <div className="container-x relative pb-12 pt-[calc(var(--header-h)_+_2.5rem)] md:pb-16 md:pt-[calc(var(--header-h)_+_4rem)]">
@@ -125,62 +142,30 @@ export default function Push() {
           <h1 className="mt-4 text-5xl leading-[0.95] md:text-7xl">
             {push.name} <span className="text-gradient">{push.year}</span>
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted">{push.tagline}</p>
+          <p className="mt-4 text-lg text-muted">
+            {event ? formatRange(event.start, event.end) : 'Dec 30 – Jan 2'} · Check in at {event?.venue ?? outreach.base.name}
+          </p>
+          {event && <VenueAddress location={venueName(event)} className="mt-1" />}
 
-          <dl className="mt-8 grid max-w-3xl gap-4 text-sm sm:grid-cols-3">
-            <div className="flex gap-2.5">
-              <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-faint" />
-              <div>
-                <dt className="sr-only">When</dt>
-                <dd>{event ? formatRange(event.start, event.end) : 'Dec 30 – Jan 2'}</dd>
-                <dd className="text-muted">Starts 6pm with dinner</dd>
-              </div>
-            </div>
-            <div className="flex gap-2.5">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-faint" />
-              <div>
-                <dt className="sr-only">Check in</dt>
-                <dd>Check in at {event?.venue ?? 'Neighbors and Nations'}</dd>
-                {event && <VenueAddress location={venueName(event)} className="mt-0" />}
-              </div>
-            </div>
-            <div className="flex gap-2.5">
-              <Ticket className="mt-0.5 h-4 w-4 shrink-0 text-faint" />
-              <div>
-                <dt className="sr-only">Cost</dt>
-                <dd>Free</dd>
-                <dd className="text-muted">Please register so we can plan food</dd>
-              </div>
-            </div>
-          </dl>
-
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to={`/register/${PUSH_EVENT_ID}`} className="btn-primary min-w-40">
-              Register
-            </Link>
-            {event && <AddToCalendar event={event} />}
-            {push.signalUrl && (
-              <a href={push.signalUrl} target="_blank" rel="noreferrer" className="btn-secondary">
-                <MessageCircle className="h-4 w-4" /> Join the Signal chat
-              </a>
+          <div className="mt-8 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3">
+            <BigButton to={`/register/${PUSH_EVENT_ID}`} icon={UserPlus} label="Register" hint="Free · helps us plan food" primary />
+            <BigButton href="#teams" icon={Users} label="Teams" hint="Leads and where they go" />
+            <BigButton to="/tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" />
+            <BigButton href="#prayer" icon={HeartHandshake} label="Pray an hour" hint="Cover the push" />
+            <BigButton href="#schedule" icon={CalendarDays} label="Schedule" hint="Four days" />
+            {push.signalUrl ? (
+              <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />
+            ) : (
+              <BigButton href="#faq" icon={Plus} label="Questions" hint="Cost, kids, rides" />
             )}
           </div>
+          {event && (
+            <div className="mt-4">
+              <AddToCalendar event={event} />
+            </div>
+          )}
         </div>
       </section>
-
-      {/* Section bar: stays under the header so the long page is easy to move around. */}
-      <nav
-        aria-label="On this page"
-        className="sticky top-[var(--header-h)] z-20 border-y border-line bg-bg/85 backdrop-blur-xl"
-      >
-        <div className="container-x flex gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
-          {NAV.map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-fg/5 hover:text-fg">
-              {label}
-            </a>
-          ))}
-        </div>
-      </nav>
 
       {queued > 0 && (
         <div className="container-x pt-6">
@@ -190,8 +175,43 @@ export default function Push() {
         </div>
       )}
 
+      {/* Teams: who leads each one and where they go, then the map. */}
+      <Block
+        id="teams"
+        eyebrow="Teams"
+        title="Who is going where."
+        lead={`Every day starts at ${outreach.base.name} in Buena Park. Then each team heads out with its lead.`}
+        wide
+      >
+        {teams.length ? (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {teams.map((t) => (
+              <li key={t.lead + t.where} className="card p-5">
+                <div className="eyebrow">{t.region}</div>
+                <p className="mt-2 text-lg leading-snug">{t.where}</p>
+                <p className="mt-1 text-sm text-muted">Team lead: <span className="text-fg">{t.lead}</span></p>
+                {t.days?.length ? <p className="mt-1 text-xs text-faint">{t.days.map(dayLabel).join(' · ')}</p> : null}
+                {t.note && <p className="mt-2 text-sm text-muted">{t.note}</p>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl border border-dashed border-line px-6 py-8 text-center text-sm text-muted">
+            Team leads and where each team is going will be posted here before the push.
+          </p>
+        )}
+        {/* Old links to the map and the "In the field" section land here. */}
+        <span id="map" className="block scroll-mt-[calc(var(--header-h)_+_1rem)]" />
+        <span id="field" className="block" />
+        <div className="mt-8">
+          <Suspense fallback={<div className="h-[min(70vh,560px)] rounded-xl border border-line" />}>
+            <PushMap live={spots} />
+          </Suspense>
+        </div>
+      </Block>
+
       {/* Schedule: all four days at once. */}
-      <Block id="schedule" eyebrow="Schedule" title="Four days, start to finish." wide>
+      <Block id="schedule" eyebrow="Schedule" title="Four days, start to finish." wide tint>
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {push.schedule.map((d) => (
             <DayCard key={d.date} day={d} />
@@ -200,84 +220,23 @@ export default function Push() {
       </Block>
 
       {/* Prayer hours: one hour each, around the clock through the push. */}
-      <Block id="prayer" eyebrow="Prayer hours" title={push.prayer.title} lead={push.prayer.lead} tint>
+      <Block id="prayer" eyebrow="Prayer hours" title={push.prayer.title} lead={push.prayer.lead}>
         <PrayerHours />
       </Block>
 
-      {/* Live: where the teams are and what is happening, in one place. Teams
-          add places from the tracker and they appear here for everyone. */}
-      <Block
-        id="map"
-        eyebrow="Live"
-        title="Where the teams are."
-        lead={`Every day starts at ${outreach.base.name} in Buena Park. Teams go out across these regions and pin the places they go; the numbers come from their daily reports.`}
-        wide
-      >
-        {/* Old links to the "In the field" section land here. */}
-        <span id="field" className="block scroll-mt-[calc(var(--header-h)_+_3.5rem)]" />
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-5">
-          {(
-            [
-              ['Conversations', all.conversations],
-              ['Heard the gospel', all.gospelShared],
-              ['Responded', all.responded],
-              ['Baptized', all.baptized],
-              ['Groups started', all.groupsStarted],
-            ] as const
-          ).map(([label, n], i) => (
-            <div key={label} className={`bg-bg px-2 py-4 text-center ${i === 4 ? 'col-span-2 sm:col-span-1' : ''}`}>
-              <dd className="text-2xl font-light tabular-nums tracking-tight md:text-3xl">{n.toLocaleString('en-US')}</dd>
-              <dt className="eyebrow mt-1 !tracking-[0.12em]">{label}</dt>
-            </div>
-          ))}
-        </dl>
-        <p className="mb-6 mt-2 text-xs text-faint">
-          {status === 'live' ? `Live · updated ${ago}` : status === 'offline' ? `No signal · last updated ${ago || 'never'}` : ''}
-          {status === 'live' || status === 'offline' ? ' · ' : ''}
-          {all.reports ? `${all.reports} team report${all.reports === 1 ? '' : 's'} so far.` : 'Numbers appear as teams turn in their reports.'}
-        </p>
-        <Suspense fallback={<div className="h-[min(70vh,560px)] rounded-xl border border-line" />}>
-          <PushMap live={spots} />
-        </Suspense>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Link to="/tracker?tool=spot" className="btn-primary">
-            Add your place to the map
-          </Link>
-          <Link to="/tracker" className="btn-secondary">
-            Report your day
-          </Link>
-          <Link to="/tracker?tool=follow-up" className="btn-secondary">
-            Log a follow-up
-          </Link>
-        </div>
-      </Block>
-
-      {/* What is a PUSH? */}
-      <Block id="about" eyebrow="About" title="What is a PUSH?" lead={push.what.lead}>
-        <ol className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
-          {push.what.focus.map((f) => (
-            <li key={f.letter} className="bg-bg p-5">
-              <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-light leading-none text-accent">{f.letter}</span>
-                <h3 className="text-lg">{f.word}</h3>
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{f.text}</p>
-            </li>
-          ))}
-        </ol>
-      </Block>
-
-      {/* FAQ */}
+      {/* FAQ, with "what is a push" and hosting folded in. */}
       <Block
         id="faq"
         eyebrow="FAQ"
         title="Questions people ask."
+        tint
         aside={
           <Link to={`/register/${PUSH_EVENT_ID}`} className="btn-primary mt-6 min-w-40">
             Register
           </Link>
         }
       >
+        <span id="about" className="block" />
         <div className="divide-y divide-line border-y border-line">
           {faqs.map((f) => (
             <details key={f.q} className="group py-4">

@@ -241,3 +241,32 @@ export const outreach: {
   base: { name: 'Neighbors and Nations', address: '6575 Crescent Ave, Buena Park, CA 90620', lat: 33.8491, lon: -118.0197 },
   spots: [],
 };
+
+/**
+ * The teams for the push: who leads each one and where they are going. Shown
+ * on the Push page as a list and, when a team has coordinates, as a pin on the
+ * map. Reports in the tracker can be filed under a team with one tap.
+ *
+ * Add one object per team, e.g.
+ *   { lead: 'Jordan', region: 'Long Beach', where: 'Downtown Long Beach, Pine Ave',
+ *     days: ['2026-12-31', '2027-01-01'], lat: 33.7701, lon: -118.1937 }
+ */
+export interface PushTeam {
+  /** The team lead, as people know them. */
+  lead: string;
+  /** One of followUp.regions. */
+  region: string;
+  /** Where the team goes: a neighborhood, street, park or campus. */
+  where: string;
+  /** YYYY-MM-DD push days. Leave out for every day. */
+  days?: string[];
+  /** Optional: puts a pin on the map. */
+  lat?: number;
+  lon?: number;
+  note?: string;
+}
+
+export const teams: PushTeam[] = [];
+
+/** How a team is named in the tracker and on the map. */
+export const teamLabel = (t: PushTeam) => `${t.lead} · ${t.where}`;

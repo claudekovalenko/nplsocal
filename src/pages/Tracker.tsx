@@ -20,7 +20,6 @@ const STATS = [
   ['groupsStarted', 'Groups started', 'Groups'],
 ] as const;
 
-type Stat = (typeof STATS)[number][0];
 type View = 'week' | 'push' | 'all';
 type Tool = 'report' | 'follow-up' | 'spot';
 interface Row extends DayTotals {
@@ -133,7 +132,7 @@ export default function Tracker() {
   const online = useOnline();
   const [params, setParams] = useSearchParams();
   const tool: Tool = params.get('tool') === 'follow-up' ? 'follow-up' : params.get('tool') === 'spot' ? 'spot' : 'report';
-  const view: View = (['week', 'push', 'all'] as const).find((v) => v === params.get('view')) ?? (duringPush ? 'push' : 'week');
+  const view: View = duringPush ? 'push' : 'all';
   const [queued, setQueued] = useState(pendingCount() + pendingSpots());
 
   const setParam = (k: string, v: string | null) => {
@@ -165,13 +164,7 @@ export default function Tracker() {
   const reportDays = duringPush ? pushDays : Array.from({ length: 7 }, (_, i) => addDays(today, -i));
   const eventFor = (day: string) => (pushDays.includes(day) ? PUSH_EVENT_ID : FIELD_EVENT_ID);
 
-  const views: [View, string][] = [
-    ['week', 'This week'],
-    ['push', 'The push'],
-    ['all', 'All time'],
-  ];
-  const caption =
-    view === 'week' ? `Week of ${shortDate(weekStart(today))}` : view === 'push' ? `${push.name} ${push.year}` : 'Every report so far';
+  const caption = view === 'push' ? `${push.name} ${push.year}` : 'Every report so far';
 
   return (
     <div className="container-x max-w-4xl py-8 md:py-12">
@@ -179,31 +172,14 @@ export default function Tracker() {
         <div>
           <div className="eyebrow">#NoPlaceLeft · LA &amp; OC</div>
           <h1 className="mt-2 text-4xl md:text-5xl">Tracker</h1>
-          <p className="mt-2 max-w-lg text-muted">What God is doing through the teams in the field, live. Turn in your numbers any day of the week.</p>
+          <p className="mt-2 max-w-lg text-muted">Tap in your team's numbers and send. The totals update live for everyone.</p>
         </div>
         <StatusPill status={online ? status : 'offline'} ago={ago} onRefresh={refresh} />
       </div>
 
-      {/* Which numbers */}
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Period" className="inline-flex rounded-full border border-line-strong p-1">
-          {views.map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setParam('view', v === (duringPush ? 'push' : 'week') ? null : v)}
-              className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition ${view === v ? 'bg-fg text-bg' : 'text-muted hover:text-fg'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <span className="text-xs text-faint">{caption}</span>
-      </div>
-
-      <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-5">
+      {/* The numbers: the push while it runs, every report otherwise. */}
+      <p className="mt-8 text-xs text-faint">{caption}</p>
+      <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-5">
         {STATS.map(([key, label], i) => (
           // Five tiles in two columns on a phone: the last one takes the full row.
           <div key={key} className={`bg-bg px-4 py-5 text-center ${i === STATS.length - 1 ? 'col-span-2 sm:col-span-1' : ''}`}>
@@ -216,67 +192,9 @@ export default function Tracker() {
       </dl>
       <p className="mt-2 text-xs text-faint">
         {all.reports
-          ? `From ${all.reports} team report${all.reports === 1 ? '' : 's'}. Numbers only: names and stories stay with the organizers.`
-          : 'No reports here yet. Numbers appear as teams turn in their reports.'}
+          ? `From ${all.reports} team report${all.reports === 1 ? '' : 's'}.`
+          : 'No reports yet. Numbers appear as teams send theirs.'}
       </p>
-
-      {/* Row by row. Phones get a compact row; the full table fits from tablet width up. */}
-      {list.length === 0 ? (
-        <p className="mt-8 rounded-xl border border-dashed border-line px-6 py-10 text-center text-sm text-muted">Nothing reported yet.</p>
-      ) : (
-        <>
-          <ul className="mt-8 divide-y divide-line overflow-hidden rounded-xl border border-line sm:hidden">
-            {list.map((r) => (
-              <li key={r.day} className={`px-4 py-3 ${r.highlight ? 'bg-accent/10' : ''}`}>
-                <div className="flex items-baseline justify-between text-sm">
-                  <span>{r.label}</span>
-                  <span className="text-xs text-muted">{r.reports ? `${r.reports} report${r.reports === 1 ? '' : 's'}` : 'No reports'}</span>
-                </div>
-                {r.reports > 0 && (
-                  <dl className="mt-2 grid grid-cols-5 gap-1 text-center">
-                    {STATS.map(([key, , short]) => (
-                      <div key={key}>
-                        <dd className="text-base">
-                          <LiveNumber value={r[key as Stat]} />
-                        </dd>
-                        <dt className="text-[10px] uppercase tracking-[0.06em] text-faint">{short}</dt>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-8 hidden overflow-x-auto rounded-xl border border-line sm:block">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.14em] text-faint">
-                  <th className="px-4 py-2.5 font-medium">{view === 'all' ? 'Week' : 'Day'}</th>
-                  {STATS.map(([key, label]) => (
-                    <th key={key} className="px-3 py-2.5 text-right font-medium">
-                      {label}
-                    </th>
-                  ))}
-                  <th className="px-4 py-2.5 text-right font-medium">Reports</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((r) => (
-                  <tr key={r.day} className={`border-b border-line last:border-0 ${r.highlight ? 'bg-accent/10' : ''}`}>
-                    <td className="whitespace-nowrap px-4 py-3">{r.label}</td>
-                    {STATS.map(([key]) => (
-                      <td key={key} className="px-3 py-3 text-right">
-                        {r.reports ? <LiveNumber value={r[key as Stat]} /> : <span className="text-faint">–</span>}
-                      </td>
-                    ))}
-                    <td className="px-4 py-3 text-right text-muted">{r.reports ? <LiveNumber value={r.reports} /> : '–'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
 
       {queued > 0 && (
         <p className="mt-6 flex items-center gap-2 rounded-xl border border-line bg-elev px-4 py-3 text-sm text-muted">
@@ -311,8 +229,7 @@ export default function Tracker() {
         {tool === 'report' ? (
           <div id="report" role="tabpanel" className="mt-6">
             <p className="max-w-xl text-sm text-muted">
-              Two minutes: your team's numbers and one story, for today or any day this past week. It works with no signal
-              — the report waits on your phone and sends itself later.
+              Works with no signal: the report waits on your phone and sends itself later.
             </p>
             <div className="mt-6">
               <PushReportForm
@@ -329,7 +246,7 @@ export default function Tracker() {
         ) : tool === 'spot' ? (
           <div id="spot" role="tabpanel" className="mt-6">
             <p className="max-w-xl text-sm text-muted">
-              Where did your team go? Pin it and it appears on the push map for everyone, live. No names, just the place.
+              Where did your team go? Tap the region and it shows on the push map. No names, just the place.
             </p>
             <div className="mt-6">
               <SpotForm days={reportDays} eventFor={eventFor} />

@@ -3,6 +3,7 @@ import { CheckCircle2, CloudOff, Minus, Plus } from 'lucide-react';
 import { dayLabel, isoDay } from '@/lib/format';
 import { emptyReport, submitReport, type PushReport } from '@/lib/pushStore';
 import { LIMITS } from '@/lib/limits';
+import { teams, teamLabel } from '@/content/push';
 
 const COUNTS: { key: keyof PushReport; label: string; hint: string }[] = [
   { key: 'conversations', label: 'Conversations', hint: 'Spiritual conversations started' },
@@ -47,6 +48,7 @@ export default function PushReportForm({
     ...remembered(),
   }));
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'queued'>('idle');
+  const [otherDay, setOtherDay] = useState(form.day !== today);
 
   const set = <K extends keyof PushReport>(k: K, v: PushReport[K]) => setForm((f) => ({ ...f, [k]: v }));
   const setNum = (k: keyof PushReport, n: number) => set(k, Math.min(LIMITS.count, Math.max(0, Math.round(n) || 0)) as never);
@@ -90,27 +92,42 @@ export default function PushReportForm({
   }
 
   return (
-    <form onSubmit={submit} className="card space-y-7 p-6 md:p-8">
-      <div className="grid gap-5 sm:grid-cols-3">
-        <label className="block">
-          <span className="eyebrow">Day</span>
-          <select className="field mt-2" value={form.day} onChange={(e) => set('day', e.target.value)}>
-            {days.map((d) => (
-              <option key={d} value={d}>
-                {dayLabel(d)}
-              </option>
-            ))}
-          </select>
-        </label>
+    <form onSubmit={submit} className="card space-y-6 p-5 md:p-8">
+      <div className="grid gap-5 sm:grid-cols-2">
         <label className="block">
           <span className="eyebrow">Your name</span>
-          <input required className="field mt-2" value={form.reporter} onChange={(e) => set('reporter', e.target.value)} maxLength={LIMITS.reporter} />
+          <input required className="field mt-2" value={form.reporter} onChange={(e) => set('reporter', e.target.value)} maxLength={LIMITS.reporter} autoComplete="given-name" />
         </label>
-        <label className="block">
-          <span className="eyebrow">Team or area</span>
-          <input className="field mt-2" value={form.area} onChange={(e) => set('area', e.target.value)} maxLength={LIMITS.area} />
-        </label>
+        {!teams.length && (
+          <label className="block">
+            <span className="eyebrow">Team or area</span>
+            <input className="field mt-2" value={form.area} onChange={(e) => set('area', e.target.value)} maxLength={LIMITS.area} />
+          </label>
+        )}
       </div>
+
+      {teams.length > 0 && (
+        <fieldset>
+          <legend className="eyebrow">Your team</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {teams.map((t) => {
+              const label = teamLabel(t);
+              const on = form.area === label;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => set('area', on ? '' : label)}
+                  className={`min-h-10 rounded-full border px-3.5 text-sm transition ${on ? 'border-fg bg-fg text-bg' : 'border-line-strong text-muted hover:text-fg'}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset>
         <legend className="eyebrow">Today's numbers</legend>
@@ -157,22 +174,50 @@ export default function PushReportForm({
         </div>
       </fieldset>
 
-      <label className="block">
-        <span className="eyebrow">A story worth telling</span>
-        <textarea
-          rows={3}
-          className="field mt-2"
-          maxLength={LIMITS.story}
-          value={form.story}
-          onChange={(e) => set('story', e.target.value)}
-          placeholder="Who did you meet? What happened?"
-        />
-      </label>
+      <div className="text-sm text-muted">
+        {otherDay ? (
+          <label className="flex flex-wrap items-center gap-3">
+            <span>For</span>
+            <select className="field w-auto" value={form.day} onChange={(e) => set('day', e.target.value)}>
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {dayLabel(d)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p>
+            For today, {dayLabel(form.day)}.{' '}
+            <button type="button" className="underline underline-offset-2 hover:text-fg" onClick={() => setOtherDay(true)}>
+              Different day
+            </button>
+          </p>
+        )}
+      </div>
 
-      <label className="block">
-        <span className="eyebrow">Anything to pray for</span>
-        <textarea rows={2} className="field mt-2" maxLength={LIMITS.prayer} value={form.prayer} onChange={(e) => set('prayer', e.target.value)} />
-      </label>
+      <details className="group" open={!!(form.story || form.prayer)}>
+        <summary className="cursor-pointer list-none text-sm text-muted hover:text-fg">
+          <span className="underline underline-offset-2">Add a story or prayer request</span> (optional)
+        </summary>
+        <div className="mt-4 space-y-5">
+          <label className="block">
+            <span className="eyebrow">A story worth telling</span>
+            <textarea
+              rows={3}
+              className="field mt-2"
+              maxLength={LIMITS.story}
+              value={form.story}
+              onChange={(e) => set('story', e.target.value)}
+              placeholder="Who did you meet? What happened?"
+            />
+          </label>
+          <label className="block">
+            <span className="eyebrow">Anything to pray for</span>
+            <textarea rows={2} className="field mt-2" maxLength={LIMITS.prayer} value={form.prayer} onChange={(e) => set('prayer', e.target.value)} />
+          </label>
+        </div>
+      </details>
 
       <button type="submit" className="btn-primary min-w-40" disabled={state === 'sending'}>
         {state === 'sending' ? 'Sending…' : 'Send report'}

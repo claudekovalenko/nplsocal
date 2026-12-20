@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin } from 'lucide-react';
-import { outreach, followUp } from '@/content/push';
+import { outreach, followUp, teams } from '@/content/push';
 import { PROJ, UNPROJ } from '@/content/pray/plan';
 import { SHAPES, MAP_LAND, MAP_CONTEXT, FULL_VIEW, bounds, type Shape } from '@/lib/pray';
 import { dayLabel } from '@/lib/format';
@@ -118,6 +118,18 @@ export default function PushMap({
         note: s.note,
         fresh: false,
       })),
+      ...teams
+        .filter((t) => t.lat !== undefined && t.lon !== undefined)
+        .map((t) => ({
+          key: `team-${t.lead}-${t.where}`,
+          name: t.where,
+          region: t.region,
+          lat: t.lat!,
+          lon: t.lon!,
+          days: t.days ?? [],
+          note: `Team lead: ${t.lead}${t.note ? ` · ${t.note}` : ''}`,
+          fresh: false,
+        })),
       ...live.map((s) => ({
         key: s.id,
         name: s.place || 'Outreach spot',

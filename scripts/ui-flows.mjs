@@ -233,6 +233,10 @@ check('schedule shows every day', dayCards === 4, `${dayCards} days`);
 const emptyDays = await page.locator('#schedule [data-day]').evaluateAll((els) => els.filter((el) => !el.querySelector('ol li')).length);
 check('every day has its schedule', emptyDays === 0, `${emptyDays} empty`);
 
+// The big buttons at the top lead to each part, and the teams section is there.
+const bigButtons = await page.locator('section').first().locator('a').count();
+check('push page leads with big buttons', bigButtons >= 6, `${bigButtons} buttons`);
+check('push page has a teams section', (await page.locator('#teams').count()) === 1);
 // The push page leads to the tracker, where the field forms live.
 check('push page links to the tracker', (await page.locator('a[href$="/tracker"]').count()) > 0);
 const stayUrl = page.url();
@@ -240,15 +244,14 @@ const stayUrl = page.url();
 await page.goto(BASE + '/push/tracker', { waitUntil: 'networkidle' });
 check('old tracker link redirects', new URL(page.url()).pathname.endsWith('/tracker'), page.url());
 check('tracker loads', /Tracker/.test((await page.textContent('h1')) || ''));
-await page.goto(BASE + '/tracker?view=week', { waitUntil: 'networkidle' });
-const weekRows = await page.locator('table tbody tr').count(); // desktop view
-check('tracker shows the whole week', weekRows === 7, `${weekRows} days`);
-await page.goto(BASE + '/tracker?view=push', { waitUntil: 'networkidle' });
-const pushRows = await page.locator('table tbody tr').count();
-check('tracker shows every push day', pushRows === 4, `${pushRows} days`);
+const tiles = await page.locator('main dl > div').count();
+check('tracker shows the five totals', tiles === 5, `${tiles} tiles`);
 await page.goto(BASE + '/tracker', { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: 'Different day' }).click();
 const reportDays = await page.locator('#report select').first().locator('option').count();
 check('reports can be filed for any day this week', reportDays >= 4, `${reportDays} days offered`);
+const plus = await page.locator('#report button[aria-label^="One more"]').count();
+check('every number has a + button', plus === 5, `${plus} buttons`);
 
 // Daily report: with no database configured it queues on the device, which is
 // exactly what a team with no signal would hit.
