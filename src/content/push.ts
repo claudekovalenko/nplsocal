@@ -399,6 +399,13 @@ export const teams: PushTeam[] = [
     lat: 33.8675,
     lon: -118.083,
   },
+  {
+    // No spot yet: no pin until lat/lon are added.
+    lead: 'Titus',
+    region: 'North OC (Buena Park, Fullerton, Anaheim)',
+    where: 'Near Buena Park',
+    note: 'Exact place to be announced.',
+  },
 ];
 
 /** How a team is named in the tracker. */
