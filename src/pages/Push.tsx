@@ -28,8 +28,8 @@ function DayCard({ day }: { day: ScheduleDay }) {
       )}
       <ol className="mt-4 space-y-3">
         {day.blocks.map((b) => (
-          <li key={b.time + b.title} className="border-l-2 border-line pl-3" style={b.kind === 'celebrate' ? { borderColor: 'var(--accent)' } : undefined}>
-            <span className="block text-xs tabular-nums text-faint">{b.time}</span>
+          <li key={(b.time ?? '') + b.title} className="border-l-2 border-line pl-3" style={b.kind === 'celebrate' ? { borderColor: 'var(--accent)' } : undefined}>
+            {b.time && <span className="block text-xs tabular-nums text-faint">{b.time}</span>}
             <span className={b.kind === 'celebrate' ? 'text-accent' : ''}>{b.title}</span>
             {b.detail && <span className="mt-0.5 block text-sm text-muted">{b.detail}</span>}
           </li>

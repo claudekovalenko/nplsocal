@@ -8,8 +8,8 @@ import type { RegionId } from './pray/plan';
  */
 
 export interface ScheduleBlock {
-  /** As people say it, e.g. "9am – 12pm" or "Evening". Blocks are shown in the order written. */
-  time: string;
+  /** As people say it, e.g. "9:00am". Leave out for a block that just follows the one before. Blocks are shown in the order written. */
+  time?: string;
   title: string;
   detail?: string;
   /** Where it happens, when it differs from the day's base location. */
@@ -50,32 +50,39 @@ export const push = {
     {
       date: '2026-12-30',
       title: 'December 30',
-      blocks: [{ time: '6pm', title: 'Arrival and kick-off dinner', kind: 'meal' }],
+      blocks: [
+        { time: '6:00pm', title: 'Dinner', kind: 'meal' },
+        { title: 'Worship', kind: 'gather' },
+        { title: 'Vision', kind: 'gather' },
+        { time: '9:00pm', title: 'End', kind: 'rest' },
+      ],
     },
     {
       date: '2026-12-31',
       title: 'December 31',
       blocks: [
-        { time: '9am – 12pm', title: 'Worship, celebration, and training', kind: 'train' },
-        { time: '12pm – evening', title: 'Harvest time', kind: 'field' },
-        { time: 'Evening', title: "New Year's Eve party!", kind: 'celebrate' },
+        { time: '9:00am', title: 'Worship', kind: 'gather' },
+        { title: 'Group time', kind: 'train' },
+        { time: '12:00pm', title: 'Go!', kind: 'field' },
       ],
     },
     {
       date: '2027-01-01',
       title: 'January 1',
       blocks: [
-        { time: '9am – 12pm', title: 'Worship, celebration, and training', kind: 'train' },
-        { time: '12pm – evening', title: 'Harvest time', kind: 'field' },
+        { time: '9:00am', title: 'Worship', kind: 'gather' },
+        { title: 'Group time', kind: 'train' },
+        { time: '12:00pm', title: 'Go!', kind: 'field' },
       ],
     },
     {
       date: '2027-01-02',
       title: 'January 2',
       blocks: [
-        { time: '9am – 12pm', title: 'Worship, celebration, and training', kind: 'train' },
-        { time: '12pm – 6pm', title: 'Harvest time', kind: 'field' },
-        { time: '6pm', title: 'Dinner and celebration', kind: 'meal' },
+        { time: '9:00am', title: 'Worship', kind: 'gather' },
+        { title: 'Group time', kind: 'train' },
+        { time: '12:00pm', title: 'Go!', kind: 'field' },
+        { time: '6:00pm', title: 'Dinner and celebration', kind: 'celebrate' },
       ],
     },
   ] satisfies ScheduleDay[],
