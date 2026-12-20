@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MessageCircle, MapPin, Plus, ClipboardList, HeartHandshake, CalendarDays, UserPlus, type LucideIcon } from 'lucide-react';
+import { MessageCircle, MapPin, Plus, ClipboardList, CalendarDays, UserPlus, type LucideIcon } from 'lucide-react';
 import { push, outreach, teams, PUSH_EVENT_ID, type ScheduleDay } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
@@ -11,7 +11,6 @@ import { useLiveSpots } from '@/hooks/useLiveSpots';
 import { VenueAddress, venueName } from '@/components/EventCard';
 import { AddToCalendar } from '@/components/EventActions';
 import InterestForm from '@/components/InterestForm';
-import PrayerHours from '@/components/PrayerHours';
 
 
 
@@ -220,10 +219,9 @@ export default function Push() {
           </div>
 
           {/* Everything else, one tap each. */}
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <BigButton to={`/register/${PUSH_EVENT_ID}`} icon={UserPlus} label="Register" hint="Free · helps us plan food" primary />
             <BigButton to="/tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" />
-            <BigButton href="#prayer" icon={HeartHandshake} label="Pray an hour" hint="Cover the push" />
             <BigButton href="#schedule" icon={CalendarDays} label="Schedule" hint="Four days" />
             {push.signalUrl && <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />}
             <BigButton href="#faq" icon={Plus} label="Questions" hint="Cost, kids, rides" />
@@ -251,11 +249,6 @@ export default function Push() {
             <DayCard key={d.date} day={d} />
           ))}
         </ol>
-      </Block>
-
-      {/* Prayer hours: one hour each, around the clock through the push. */}
-      <Block id="prayer" eyebrow="Prayer hours" title={push.prayer.title} lead={push.prayer.lead}>
-        <PrayerHours />
       </Block>
 
       {/* FAQ, with "what is a push" and hosting folded in. */}
