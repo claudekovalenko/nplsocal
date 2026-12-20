@@ -110,7 +110,7 @@ export default function PushReportForm({
         <fieldset>
           <legend className="eyebrow">Your team</legend>
           <div className="mt-2 flex flex-wrap gap-2">
-            {teams.map((t) => {
+            {teams.map((t, i) => {
               const label = teamLabel(t);
               const on = form.area === label;
               return (
@@ -121,7 +121,7 @@ export default function PushReportForm({
                   onClick={() => set('area', on ? '' : label)}
                   className={`min-h-10 rounded-full border px-3.5 text-sm transition ${on ? 'border-fg bg-fg text-bg' : 'border-line-strong text-muted hover:text-fg'}`}
                 >
-                  {label}
+                  <span className="tabular-nums opacity-60">{i + 1}</span> {t.lead}
                 </button>
               );
             })}

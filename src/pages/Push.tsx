@@ -1,16 +1,17 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MessageCircle, MapPin, Plus, ClipboardList, CalendarDays, UserPlus, type LucideIcon } from 'lucide-react';
+import { MessageCircle, MapPin, ClipboardList, CalendarDays, UserPlus, type LucideIcon } from 'lucide-react';
 import { push, outreach, teams, PUSH_EVENT_ID, type ScheduleDay } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
 import { events } from '@/content';
-import { dayLabel, formatRange } from '@/lib/format';
-import { flushPending, pendingCount } from '@/lib/pushStore';
+import { dayLabel, eventDays, formatRange } from '@/lib/format';
+import { flushPending, pendingCount, sumTotals } from '@/lib/pushStore';
+import { useLiveTotals, useAgo } from '@/hooks/useLiveTotals';
 import { useLiveSpots } from '@/hooks/useLiveSpots';
 import { VenueAddress, venueName } from '@/components/EventCard';
 import { AddToCalendar } from '@/components/EventActions';
-import InterestForm from '@/components/InterestForm';
+import PushReportForm from '@/components/PushReportForm';
 
 
 
@@ -111,14 +112,11 @@ export default function Push() {
   const [queued, setQueued] = useState(0);
   const { spots } = useLiveSpots([PUSH_EVENT_ID]);
   const [focus, setFocus] = useState<number | null>(null);
+  const { rows, status, updatedAt, refresh } = useLiveTotals(PUSH_EVENT_ID);
+  const ago = useAgo(updatedAt);
+  const all = sumTotals(rows);
+  const pushDays = useMemo(() => (event ? eventDays(event.start, event.end) : push.schedule.map((d) => d.date)), [event]);
   const navigate = useNavigate();
-  // Everything people ask, in one list: what a push is, who hosts, where to stay.
-  const faqs = [
-    { q: 'What is a PUSH?', a: `${push.what.lead} ${push.what.focus.map((f) => `${f.word}: ${f.text}`).join(' ')}` },
-    { q: 'Who is hosting the push?', a: `${push.hosts.lead} ${push.hosts.names.join(', ')}. ${push.hosts.more}` },
-    { q: 'Where should we stay?', a: push.stay.join(' ') },
-    ...push.faq,
-  ];
 
   useEffect(() => {
     // Anything captured while offline goes out as soon as the page opens.
@@ -219,12 +217,11 @@ export default function Push() {
           </div>
 
           {/* Everything else, one tap each. */}
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <BigButton to={`/register/${PUSH_EVENT_ID}`} icon={UserPlus} label="Register" hint="Free · helps us plan food" primary />
-            <BigButton to="/tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" />
+            <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" />
             <BigButton href="#schedule" icon={CalendarDays} label="Schedule" hint="Four days" />
             {push.signalUrl && <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />}
-            <BigButton href="#faq" icon={Plus} label="Questions" hint="Cost, kids, rides" />
           </div>
           {event && (
             <div className="mt-4">
@@ -243,7 +240,7 @@ export default function Push() {
       )}
 
       {/* Schedule: all four days at once. */}
-      <Block id="schedule" eyebrow="Schedule" title="Four days, start to finish." wide tint>
+      <Block id="schedule" eyebrow="Calendar" title="Four days, start to finish." wide tint>
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {push.schedule.map((d) => (
             <DayCard key={d.date} day={d} />
@@ -251,40 +248,41 @@ export default function Push() {
         </ol>
       </Block>
 
-      {/* FAQ, with "what is a push" and hosting folded in. */}
-      <Block
-        id="faq"
-        eyebrow="FAQ"
-        title="Questions people ask."
-        tint
-        aside={
-          <Link to={`/register/${PUSH_EVENT_ID}`} className="btn-primary mt-6 min-w-40">
-            Register
-          </Link>
-        }
-      >
-        <span id="about" className="block" />
-        <div className="divide-y divide-line border-y border-line">
-          {faqs.map((f) => (
-            <details key={f.q} className="group py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6">
-                {f.q}
-                <Plus className="h-4 w-4 shrink-0 text-faint transition group-open:rotate-45" />
-              </summary>
-              <p className="mt-3 text-sm leading-relaxed text-muted">{f.a}</p>
-            </details>
+      {/* The tracker, right here: live totals and the report form. */}
+      <Block id="tracker" eyebrow="Tracker" title="Track your day." lead="Tap in your team's numbers and send. The totals update live for everyone." wide>
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-5">
+          {(
+            [
+              ['Conversations', all.conversations],
+              ['Heard the gospel', all.gospelShared],
+              ['Responded', all.responded],
+              ['Baptized', all.baptized],
+              ['Groups started', all.groupsStarted],
+            ] as const
+          ).map(([label, n], i) => (
+            <div key={label} className={`bg-bg px-2 py-4 text-center ${i === 4 ? 'col-span-2 sm:col-span-1' : ''}`}>
+              <dd className="text-2xl font-light tabular-nums tracking-tight md:text-3xl">{n.toLocaleString('en-US')}</dd>
+              <dt className="eyebrow mt-1 !tracking-[0.12em]">{label}</dt>
+            </div>
           ))}
+        </dl>
+        <p className="mt-2 text-xs text-faint">
+          {status === 'live' ? `Live · updated ${ago} · ` : status === 'offline' ? `No signal · last updated ${ago || 'never'} · ` : ''}
+          {all.reports ? `${all.reports} team report${all.reports === 1 ? '' : 's'} so far.` : 'Numbers appear as teams send their reports.'}
+        </p>
+        <div id="report" className="mt-6 max-w-3xl">
+          <PushReportForm
+            eventId={PUSH_EVENT_ID}
+            days={pushDays}
+            onSent={() => {
+              refresh();
+              setQueued(pendingCount());
+            }}
+          />
         </div>
-      </Block>
-
-      {/* Stay connected */}
-      <Block
-        id="connect"
-        eyebrow="Stay connected"
-        title="Want to hear more?"
-        lead="Not ready to register, or met a team on the street? Leave your name and someone near you will reach out."
-      >
-        <InterestForm source="push" />
+        <Link to="/tracker?tool=spot" className="mt-4 inline-block text-sm text-muted underline underline-offset-4 hover:text-fg">
+          Add a place to the map or log a follow-up in the full tracker
+        </Link>
       </Block>
     </>
   );

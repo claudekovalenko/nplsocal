@@ -287,16 +287,15 @@ await page.getByRole('button', { name: /Add to the map/ }).click();
 await page.waitForTimeout(800);
 const spotDone = ((await page.textContent('#spot')) || '').match(/On the map|Saved on your phone/);
 check('a place can be added', !!spotDone, spotDone?.[0]);
+// The push page carries the tracker too: the same report form, filed under the push.
 await page.goto(stayUrl, { waitUntil: 'networkidle' });
-
-// Stay-connected form.
-await page.locator('#connect input[autocomplete="name"]').fill('Audit Contact');
-await page.locator('#connect input[required]').nth(1).fill('audit@example.com');
-await page.locator('#connect button[type="button"]').first().click();
-await page.getByRole('button', { name: /Keep me posted/ }).click();
-await page.waitForTimeout(1200);
-const interestDone = ((await page.textContent('#connect')) || '').includes("We've got you");
-check('stay-connected form submits', interestDone);
+await page.locator('#tracker input[required]').fill('Audit Push Reporter');
+await page.locator('#tracker button[aria-label="One more: Conversations"]').click();
+await page.locator('#tracker').getByRole('button', { name: /Send report/ }).click();
+await page.waitForTimeout(1000);
+const pushReport = ((await page.textContent('#tracker')) || '').match(/Report received|Saved on your phone/);
+check('the push page takes a report', !!pushReport, pushReport?.[0]);
+check('the push page has no FAQ or sign-up form', (await page.locator('#faq, #connect').count()) === 0);
 
 // 5b. The Pray page: the map draws every area, marking a day counts it, and
 // both switches (plan and language) change what is shown.
