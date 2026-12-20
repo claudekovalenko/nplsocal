@@ -81,9 +81,15 @@ interface Pin {
 export default function PushMap({
   live = [],
   pick,
+  focus = null,
+  teamList = true,
 }: {
   /** Spots teams have added, from the database. */
   live?: Spot[];
+  /** A team number (1-based) to pick out on the map; the others fade. */
+  focus?: number | null;
+  /** The numbered list of teams under the map. Off when the page shows its own. */
+  teamList?: boolean;
   /** Pick mode: tapping the map reports a point instead of zooming to a region. */
   pick?: { point: [number, number] | null; onPick: (lat: number, lon: number) => void };
 }) {
@@ -91,10 +97,15 @@ export default function PushMap({
   // How wide the map really is on screen, so pins can be sized in pixels.
   const svgRef = useRef<SVGSVGElement>(null);
   const [px, setPx] = useState(640);
+  // Width over height of the map box: a phone is tall, a desktop wide.
+  const [ratio, setRatio] = useState(1.6);
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setPx(e.contentRect.width || 640));
+    const ro = new ResizeObserver(([e]) => {
+      setPx(e.contentRect.width || 640);
+      if (e.contentRect.height) setRatio(e.contentRect.width / e.contentRect.height);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -173,10 +184,11 @@ export default function PushMap({
     const near = teamXY.filter(([x, y]) => Math.hypot(x - bx, y - by) * kmPerUnit <= 13);
     const rx = Math.max(...near.map(([x]) => Math.abs(x - bx)), 20) + 12;
     const ry = Math.max(...near.map(([, y]) => Math.abs(y - by)), 20) + 12;
-    const w = Math.max(rx * 2, ry * 2 * 1.3);
-    const h = Math.max(ry * 2, w / 1.6);
+    // Fit the box's own shape, so a tall phone screen is filled, not letterboxed.
+    const w = Math.max(rx * 2, ry * 2 * ratio);
+    const h = w / ratio;
     return [bx - w / 2, by - h / 2, w, h];
-  }, [teamXY, bx, by]);
+  }, [teamXY, bx, by, ratio]);
   const viewBox = teamView && teamBox
     ? teamBox.join(' ')
     : zoomTo
@@ -211,7 +223,7 @@ export default function PushMap({
         ref={svgRef}
         viewBox={viewBox}
         onClick={onMapClick}
-        className={`block w-full transition-all duration-500 ${pick ? 'h-[min(52vh,420px)]' : 'h-[min(70vh,560px)]'}`}
+        className={`block w-full transition-all duration-500 ${pick ? 'h-[min(52vh,420px)]' : 'h-[min(60vh,520px)] lg:h-[min(72vh,640px)]'}`}
         role="img"
         aria-label={
           pick
@@ -296,6 +308,8 @@ export default function PushMap({
         {/* Where teams have been */}
         {pins
           .filter((p) => !zoomTo || p.region === zoomTo)
+          // The picked-out team draws last, on top of the others.
+          .sort((a, b) => Number(!!focus && a.team === focus) - Number(!!focus && b.team === focus))
           .map((p) => {
             const [x, y] = PROJ([p.lat, p.lon]);
             if (p.team) {
@@ -311,7 +325,12 @@ export default function PushMap({
                 [cx, cy] = [nx, ny];
               }
               return (
-                <g key={p.key} transform={`translate(${cx} ${cy})`} className="pointer-events-none">
+                <g
+                  key={p.key}
+                  transform={`translate(${cx} ${cy})`}
+                  className="pointer-events-none transition-opacity duration-300"
+                  style={{ opacity: focus && focus !== p.team ? 0.25 : 1 }}
+                >
                   <circle
                     r={8 * unit}
                     style={{
@@ -393,7 +412,7 @@ export default function PushMap({
   return (
     <div>
       {map}
-      {teams.length > 0 && (
+      {teamList && teams.length > 0 && (
         <ol className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {teams.map((t, i) => (
             <li key={t.lead} className="flex items-baseline gap-2">
@@ -457,7 +476,7 @@ export default function PushMap({
       )}
       <p className="mt-3 text-xs text-faint">
         {teams.length
-          ? 'Every team starts at the check-in in Buena Park. The numbers match the team cards above.'
+          ? 'Every team starts at the check-in in Buena Park. The numbers match the list of teams.'
           : pins.length
             ? 'Tap a region to zoom in and see each team.'
             : 'As teams add the places they go, they appear here for everyone.'}
