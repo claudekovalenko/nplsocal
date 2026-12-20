@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin } from 'lucide-react';
-import { outreach, followUp, teams } from '@/content/push';
+import { outreach, followUp, teams, teamPins } from '@/content/push';
 import { PROJ, UNPROJ } from '@/content/pray/plan';
 import { SHAPES, MAP_LAND, MAP_CONTEXT, FULL_VIEW, bounds, type Shape } from '@/lib/pray';
 import { dayLabel } from '@/lib/format';
@@ -63,6 +63,8 @@ interface Pin {
   days: string[];
   note?: string;
   fresh: boolean;
+  /** Team number (1-based), for the push teams' own pins. */
+  team?: number;
 }
 
 export default function PushMap({
@@ -75,6 +77,8 @@ export default function PushMap({
   pick?: { point: [number, number] | null; onPick: (lat: number, lon: number) => void };
 }) {
   const [picked, setPicked] = useState<string | null>(null);
+  // Opens on the teams (they are close together); "All of LA" shows every region.
+  const [wide, setWide] = useState(false);
   // How wide the map really is on screen, so pins can be sized in pixels.
   const svgRef = useRef<SVGSVGElement>(null);
   const [px, setPx] = useState(640);
@@ -118,18 +122,19 @@ export default function PushMap({
         note: s.note,
         fresh: false,
       })),
-      ...teams
-        .filter((t) => t.lat !== undefined && t.lon !== undefined)
-        .map((t) => ({
-          key: `team-${t.lead}-${t.where}`,
-          name: t.where,
+      ...teams.flatMap((t, ti) =>
+        teamPins(t).map((p) => ({
+          team: ti + 1,
+          key: `team-${t.lead}-${p.name}`,
+          name: p.name,
           region: t.region,
-          lat: t.lat!,
-          lon: t.lon!,
-          days: t.days ?? [],
-          note: `Team lead: ${t.lead}${t.note ? ` · ${t.note}` : ''}`,
+          lat: p.lat,
+          lon: p.lon,
+          days: p.days ?? [],
+          note: `Team: ${t.lead}${p.note ? ` · ${p.note}` : ''}`,
           fresh: false,
         })),
+      ),
       ...live.map((s) => ({
         key: s.id,
         name: s.place || 'Outreach spot',
@@ -145,7 +150,20 @@ export default function PushMap({
 
   const [bx, by] = PROJ([outreach.base.lat, outreach.base.lon]);
   const zoomTo = pick ? null : picked;
-  const viewBox = zoomTo
+  const teamXY = useMemo(() => teams.flatMap(teamPins).map((p) => PROJ([p.lat, p.lon])), []);
+  const teamView = !pick && !zoomTo && !wide && teamXY.length > 0;
+  const viewBox = teamView
+    ? (() => {
+        const xs = [...teamXY.map((p) => p[0]), bx];
+        const ys = [...teamXY.map((p) => p[1]), by];
+        const pad = 14;
+        const b = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+        // Wider than tall, like the box the map sits in.
+        const w = Math.max(b[2] - b[0], (b[3] - b[1]) * 1.6, 60);
+        const h = Math.max(b[3] - b[1], w / 1.6);
+        return `${(b[0] + b[2]) / 2 - w / 2} ${(b[1] + b[3]) / 2 - h / 2} ${w} ${h}`;
+      })()
+    : zoomTo
     ? (() => {
         const list: Shape[] = SHAPES.filter((s) => pushRegions[REGION_OF.get(s.i) ?? -1] === zoomTo);
         const b = bounds(list);
@@ -220,6 +238,7 @@ export default function PushMap({
 
         {!zoomTo &&
           !pick &&
+          !teamView &&
           labels.map((l) => (
             <g key={l.r} transform={`translate(${l.x} ${l.y})`} className="pointer-events-none select-none">
               <circle r={9 * unit} style={{ fill: HUES[l.i % HUES.length], stroke: 'var(--bg)', strokeWidth: 1.5 * unit }} />
@@ -234,6 +253,16 @@ export default function PushMap({
           .filter((p) => !zoomTo || p.region === zoomTo)
           .map((p) => {
             const [x, y] = PROJ([p.lat, p.lon]);
+            if (p.team)
+              return (
+                <g key={p.key} transform={`translate(${x} ${y})`} className="pointer-events-none">
+                  <circle r={8 * unit} style={{ fill: 'var(--hit)', stroke: 'var(--bg)', strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' }} />
+                  <text y={3.4 * unit} textAnchor="middle" style={{ fontSize: 9.5 * unit, fontWeight: 700, fill: 'var(--bg)' }}>
+                    {p.team}
+                  </text>
+                  <title>{`${p.name} · ${p.note ?? ''}`}</title>
+                </g>
+              );
             return (
               <g key={p.key} transform={`translate(${x} ${y})`} className="pointer-events-none">
                 {p.fresh && (
@@ -275,17 +304,20 @@ export default function PushMap({
         {!pick && (
           <span className="flex items-center gap-2">
             <span className="inline-block h-3 w-3 rounded-full border" style={{ background: 'var(--hit)', borderColor: 'var(--hit-line)' }} />
-            {pins.length ? `${pins.length} place${pins.length === 1 ? '' : 's'} teams have been` : 'Places teams have been'}
+            {pins.length ? `${pins.length} place${pins.length === 1 ? '' : 's'} teams are going` : 'Places teams are going'}
           </span>
         )}
       </div>
-      {zoomTo && (
+      {!pick && (zoomTo || teamXY.length > 0) && (
         <button
           type="button"
-          onClick={() => setPicked(null)}
+          onClick={() => {
+            if (zoomTo) setPicked(null);
+            else setWide((w) => !w);
+          }}
           className="absolute bottom-3 right-3 rounded-full border border-line bg-elev px-3 py-1.5 text-xs font-semibold transition hover:border-accent hover:text-accent"
         >
-          Whole map
+          {zoomTo ? (teamXY.length && !wide ? 'Back to the teams' : 'Whole map') : teamView ? 'All of LA' : 'Zoom to the teams'}
         </button>
       )}
     </div>
@@ -298,6 +330,20 @@ export default function PushMap({
   return (
     <div>
       {map}
+      {teams.length > 0 && (
+        <ol className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {teams.map((t, i) => (
+            <li key={t.lead} className="flex items-baseline gap-2">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-[#0b1a2b]" style={{ background: '#ffd84d' }}>
+                {i + 1}
+              </span>
+              <span>
+                {t.lead} <span className="text-muted">· {t.where}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
       {/* Regions as a row of chips under the map: tap one to zoom to it. */}
       <div className="mt-3 flex flex-wrap gap-1.5">
         {pushRegions.map((r, i) => {
@@ -346,7 +392,7 @@ export default function PushMap({
         </div>
       )}
       <p className="mt-3 text-xs text-faint">
-        {pins.length ? 'Teams add the places they go from the tracker. Tap a region to see them.' : 'As teams add the places they go, they appear here for everyone.'}
+        {pins.length ? 'Tap a region to zoom in and see each team.' : 'As teams add the places they go, they appear here for everyone.'}
       </p>
     </div>
   );

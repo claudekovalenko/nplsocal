@@ -42,7 +42,7 @@ export const push = {
   tagline: 'There is no better way to start a new year than with the people of God out sharing the only hope for the world!',
 
   /** Paste the Signal group invite link here to switch the button on. */
-  signalUrl: '',
+  signalUrl: 'https://signal.group/#CjQKIFeBIRnyErKev1W3pECS82-RH34rjaBCmh5aU7y6aDmpEhDZQvK28NhIlm_YnqGvtgyC',
   /** Optional: a printed or downloadable field guide. */
   guideUrl: '',
 
@@ -245,35 +245,165 @@ export const outreach: {
     'Central & West OC': ['coc', 'woc'],
   },
   // Where every team checks in and is sent out from.
-  base: { name: 'Neighbors and Nations', address: '6575 Crescent Ave, Buena Park, CA 90620', lat: 33.8491, lon: -118.0197 },
+  base: { name: 'Neighbors and Nations', address: '6575 Crescent Ave, Buena Park, CA 90620', lat: 33.8393, lon: -118.0156 },
   spots: [],
 };
 
 /**
- * The teams for the push: who leads each one and where they are going. Shown
- * on the Push page as a list and, when a team has coordinates, as a pin on the
- * map. Reports in the tracker can be filed under a team with one tap.
+ * The teams for the push: who leads each one and where they are going, from
+ * the push slides. Shown on the Push page as cards and as pins on the map;
+ * reports in the tracker can be filed under a team with one tap.
  *
- * Add one object per team, e.g.
- *   { lead: 'Jordan', region: 'Long Beach', where: 'Downtown Long Beach, Pine Ave',
- *     days: ['2026-12-31', '2027-01-01'], lat: 33.7701, lon: -118.1937 }
+ * A team either has one place (lat/lon) or a list of stops, each with its own
+ * pin and, if it changes by day, its days. Coordinates are approximate: the
+ * middle of the area, good enough for the regional map.
  */
-export interface PushTeam {
-  /** The team lead, as people know them. */
-  lead: string;
-  /** One of followUp.regions. */
-  region: string;
-  /** Where the team goes: a neighborhood, street, park or campus. */
-  where: string;
+export interface TeamStop {
+  name: string;
+  lat: number;
+  lon: number;
   /** YYYY-MM-DD push days. Leave out for every day. */
   days?: string[];
-  /** Optional: puts a pin on the map. */
-  lat?: number;
-  lon?: number;
+  /** Boundary streets or what to expect there. */
   note?: string;
 }
 
-export const teams: PushTeam[] = [];
+export interface PushTeam {
+  /** The team lead(s), as people know them. */
+  lead: string;
+  /** One of followUp.regions. */
+  region: string;
+  /** Where the team goes, short: a neighborhood, park, mall or district. */
+  where: string;
+  /** How far from the church, as the slides say it. */
+  distance?: string;
+  /** Boundary streets, for a neighborhood. */
+  streets?: string;
+  /** Who they expect to meet. */
+  note?: string;
+  lat?: number;
+  lon?: number;
+  stops?: TeamStop[];
+}
 
-/** How a team is named in the tracker and on the map. */
+const DEC31 = '2026-12-31';
+const JAN1 = '2027-01-01';
+const JAN2 = '2027-01-02';
+const NEAR_CHURCH = 'Homes and apartments. A mix of all ethnic groups, including Asian, Latino and Arab families.';
+
+export const teams: PushTeam[] = [
+  {
+    lead: 'Elise',
+    region: 'North OC (Buena Park, Fullerton, Anaheim)',
+    where: 'East of Knott Ave',
+    distance: 'Walking distance',
+    streets: 'Crescent Ave to Orange Ave, Knott Ave to Western Ave',
+    note: NEAR_CHURCH,
+    lat: 33.832,
+    lon: -118.0025,
+  },
+  {
+    lead: 'Josh',
+    region: 'North OC (Buena Park, Fullerton, Anaheim)',
+    where: 'North of La Palma',
+    distance: 'Walking distance',
+    streets: 'La Palma Ave up to the 91, Valley View St to Knott Ave',
+    note: NEAR_CHURCH,
+    lat: 33.852,
+    lon: -118.018,
+  },
+  {
+    lead: 'JT',
+    region: 'North OC (Buena Park, Fullerton, Anaheim)',
+    where: 'Around the church',
+    distance: 'Walking distance',
+    streets: 'Crescent Ave up to the 91, Walker St to Knott Ave',
+    note: NEAR_CHURCH,
+    lat: 33.848,
+    lon: -118.026,
+  },
+  {
+    lead: 'Ross and Jill',
+    region: 'North OC (Buena Park, Fullerton, Anaheim)',
+    where: 'Ball Rd to Cerritos Ave',
+    distance: 'A good walk',
+    streets: 'Ball Rd to Cerritos Ave, just west of Knott Ave to Western Ave',
+    note: NEAR_CHURCH,
+    lat: 33.814,
+    lon: -118.006,
+  },
+  {
+    lead: 'Ben',
+    region: 'Central & West OC',
+    where: 'Parks around the church',
+    stops: [
+      { name: 'Don Knabe Park', lat: 33.8664, lon: -118.0742 },
+      { name: 'Arnold Cypress Park', lat: 33.8285, lon: -118.0303 },
+      { name: 'William Peak Park', lat: 33.8186, lon: -118.0414 },
+      { name: 'Stanton Central Park', lat: 33.803, lon: -117.993 },
+      { name: 'Lexington Park', lat: 33.8131, lon: -118.0237 },
+      { name: 'El Dorado Park', lat: 33.8155, lon: -118.0868 },
+    ],
+  },
+  {
+    lead: 'Bear',
+    region: 'Central & West OC',
+    where: 'Little Saigon, Bella Terra and South Coast Plaza',
+    stops: [
+      {
+        name: 'Bowling Green Park',
+        days: [DEC31],
+        lat: 33.763,
+        lon: -117.945,
+        note: 'Hazard Ave to Bolsa Ave, Brookhurst St to Ward St. Homes, mostly Vietnamese families from young families to 60+, plus other Asian and Hispanic families.',
+      },
+      {
+        name: 'Bella Terra, Huntington Beach',
+        days: [JAN1],
+        lat: 33.729,
+        lon: -117.9905,
+        note: 'Center Ave to Edinger Ave, Gothard St to Beach Blvd. A shopping mall: families and young adults, mixed ethnic groups.',
+      },
+      {
+        name: 'South Coast Plaza, Costa Mesa',
+        days: [JAN2],
+        lat: 33.6907,
+        lon: -117.889,
+        note: 'Sunflower Ave to the 405, Bear St to Bristol St. A shopping mall: families, young adults, tourists and internationals.',
+      },
+    ],
+  },
+  {
+    lead: 'Cameron and Daniel',
+    region: 'North OC (Buena Park, Fullerton, Anaheim)',
+    where: 'Downtown Anaheim, Pearson Park',
+    distance: '20 minute drive',
+    note: 'Young adults and young families.',
+    lat: 33.839,
+    lon: -117.915,
+  },
+  {
+    lead: 'Ivan Kovalenko',
+    region: 'North OC (Buena Park, Fullerton, Anaheim)',
+    where: 'The Source OC shopping mall',
+    distance: '10 minute drive',
+    lat: 33.8555,
+    lon: -117.9965,
+  },
+  {
+    lead: 'Savannah Ly',
+    region: 'South LA & Gateway Cities',
+    where: 'Little India, Artesia',
+    distance: '15 minute drive',
+    note: 'Neighborhoods and restaurants: Punjabi, Gujarati, North Indian and Nepali families.',
+    lat: 33.8675,
+    lon: -118.083,
+  },
+];
+
+/** How a team is named in the tracker. */
 export const teamLabel = (t: PushTeam) => `${t.lead} · ${t.where}`;
+
+/** Every pin a team puts on the map: its stops, or its one place. */
+export const teamPins = (t: PushTeam): TeamStop[] =>
+  t.stops ?? (t.lat !== undefined && t.lon !== undefined ? [{ name: t.where, lat: t.lat, lon: t.lon, note: t.streets }] : []);

@@ -180,17 +180,36 @@ export default function Push() {
         id="teams"
         eyebrow="Teams"
         title="Who is going where."
-        lead={`Every day starts at ${outreach.base.name} in Buena Park. Then each team heads out with its lead.`}
+        lead={`Every day starts at ${outreach.base.name} in Buena Park. At 12pm each team heads out with its lead. Pick a team and go with them.`}
         wide
       >
         {teams.length ? (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {teams.map((t) => (
-              <li key={t.lead + t.where} className="card p-5">
-                <div className="eyebrow">{t.region}</div>
-                <p className="mt-2 text-lg leading-snug">{t.where}</p>
-                <p className="mt-1 text-sm text-muted">Team lead: <span className="text-fg">{t.lead}</span></p>
-                {t.days?.length ? <p className="mt-1 text-xs text-faint">{t.days.map(dayLabel).join(' · ')}</p> : null}
+            {teams.map((t, i) => (
+              <li key={t.lead + t.where} className="card flex flex-col p-5">
+                <p className="flex items-center gap-2.5 text-xl leading-snug">
+                  {/* Same number as the team's pins on the map below. */}
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-[#0b1a2b]" style={{ background: '#ffd84d' }}>
+                    {i + 1}
+                  </span>
+                  {t.lead}
+                </p>
+                <p className="mt-1 text-muted">{t.where}</p>
+                {t.distance && <p className="mt-2 text-xs uppercase tracking-[0.12em] text-faint">{t.distance}</p>}
+                {t.streets && <p className="mt-2 text-sm text-muted">{t.streets}</p>}
+                {t.stops && (
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {t.stops.map((st) => (
+                      <li key={st.name} className="border-l-2 border-line pl-3">
+                        {st.days?.length ? (
+                          <span className="block text-xs text-faint">{st.days.map(dayLabel).join(' · ')}</span>
+                        ) : null}
+                        <span>{st.name}</span>
+                        {st.note && <span className="mt-0.5 block text-muted">{st.note}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {t.note && <p className="mt-2 text-sm text-muted">{t.note}</p>}
               </li>
             ))}
