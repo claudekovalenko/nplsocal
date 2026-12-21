@@ -29,6 +29,20 @@ export const events: Event[] = [
     signalUrl: push.signalUrl,
   },
   {
+    // The gcc-training repo is a standalone sign-up page that saves to the same
+    // roster under this id, so keep the id even if the date moves.
+    id: 'great-commission-training-2027-01-23',
+    title: 'Great Commission Training',
+    type: 'training',
+    tier: 'network',
+    hub: 'socal',
+    start: '2027-01-23T09:00:00-08:00',
+    end: '2027-01-23T14:00:00-08:00',
+    location: 'Location to be announced',
+    description: 'A Saturday of training in making disciples who make disciples. Open to everyone.',
+    registerUrl: '#',
+  },
+  {
     id: 'oc-mid-level-2027',
     title: 'Orange County Mid-Level',
     type: 'training',
