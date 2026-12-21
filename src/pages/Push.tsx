@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MessageCircle, MapPin, ClipboardList, CalendarDays, UserPlus, type LucideIcon } from 'lucide-react';
+import { MessageCircle, MapPin, ClipboardList, CalendarDays, type LucideIcon } from 'lucide-react';
 import { push, outreach, teams, PUSH_EVENT_ID, type ScheduleDay } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
@@ -147,9 +147,6 @@ export default function Push() {
               </p>
               {event && <VenueAddress location={venueName(event)} className="mt-0.5" />}
             </div>
-            <Link to={`/register/${PUSH_EVENT_ID}`} className="btn-primary min-w-36">
-              Register
-            </Link>
           </div>
 
           {/* Old links to the map and the "In the field" section land here. */}
@@ -217,9 +214,8 @@ export default function Push() {
           </div>
 
           {/* Everything else, one tap each. */}
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <BigButton to={`/register/${PUSH_EVENT_ID}`} icon={UserPlus} label="Register" hint="Free · helps us plan food" primary />
-            <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" />
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" primary />
             <BigButton href="#schedule" icon={CalendarDays} label="Schedule" hint="Four days" />
             {push.signalUrl && <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />}
           </div>

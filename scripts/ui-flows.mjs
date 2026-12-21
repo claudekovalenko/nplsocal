@@ -235,8 +235,9 @@ check('every day has its schedule', emptyDays === 0, `${emptyDays} empty`);
 
 // The big buttons at the top lead to each part, and the teams section is there.
 const bigButtons = await page.locator('section').first().locator('a').count();
-check('push page leads with big buttons', bigButtons >= 6, `${bigButtons} buttons`);
+check('push page leads with big buttons', bigButtons >= 3, `${bigButtons} buttons`);
 check('push page has a teams section', (await page.locator('#teams').count()) === 1);
+check('push page has no registration', (await page.locator('a[href*="/register/"]').count()) === 0);
 // The push page leads to the tracker, where the field forms live.
 check('push page links to the tracker', (await page.locator('a[href$="/tracker"]').count()) > 0);
 const stayUrl = page.url();
