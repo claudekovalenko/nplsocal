@@ -64,6 +64,7 @@ export const push = {
         { time: '9:00am', title: 'Worship', kind: 'gather' },
         { title: 'Group time', kind: 'train' },
         { time: '12:00pm', title: 'Go!', kind: 'field' },
+        { time: '9:30pm – 12:30am', title: "New Year's party", detail: 'A worship night into the new year.', kind: 'celebrate' },
       ],
     },
     {
