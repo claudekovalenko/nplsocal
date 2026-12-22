@@ -29,6 +29,22 @@ export const events: Event[] = [
     signalUrl: push.signalUrl,
   },
   {
+    // The id is shared with the standalone sign-up page, which writes to the
+    // same roster. Changing it here splits the list in two.
+    id: 'great-commission-training-2027',
+    title: 'Great Commission Training',
+    type: 'training',
+    tier: 'network',
+    hub: 'socal',
+    // Saturday, Jan 23 2027, 9am to 2pm.
+    start: '2027-01-23T09:00:00-08:00',
+    end: '2027-01-23T14:00:00-08:00',
+    // Swap in a venue from venues.ts once it is set, and the address follows.
+    location: 'Location to be announced',
+    description: 'You are invited to a day of training in the Great Commission: making disciples who make disciples.',
+    registerUrl: '#',
+  },
+  {
     id: 'oc-mid-level-2027',
     title: 'Orange County Mid-Level',
     type: 'training',

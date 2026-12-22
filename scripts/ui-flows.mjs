@@ -185,6 +185,13 @@ check('the address sits in a Where block on the form, not just the heading', whe
 await page.goto(BASE + '/register/oc-mid-level-2027', { waitUntil: 'networkidle' });
 const noAddrForm = await page.evaluate(() => document.body.innerText);
 check('no Where block on an event whose address we do not have', !/\bWHERE\b/i.test(noAddrForm));
+// The training's sign-up link gets texted out, so it has to say when it is.
+await page.goto(BASE + '/register/great-commission-training-2027', { waitUntil: 'networkidle' });
+const gctForm = await page.evaluate(() => document.body.innerText);
+check(
+  'the Great Commission Training form shows its date',
+  gctForm.includes('Great Commission Training') && /Jan(uary)? 23/.test(gctForm),
+);
 await page.goto(BASE + '/register/la-metro-gospel-push-2027', { waitUntil: 'networkidle' });
 // A stale cached copy must be tellable apart from a missing change.
 const stamped = /\bv\d{4}\.\d{2}\.\d{2}\b/.test(formText);
