@@ -259,7 +259,7 @@ Tables are prefixed `npl_` because the database is shared with other small apps.
 | `npl_interest` | `admin`, `leads` | Anyone may leave their details; `admin` may edit or delete |
 | `npl_push_reports` | `admin` | Any team may submit a report; `admin` may edit or delete |
 | `npl_groups` | `admin` | `admin` |
-| `npl_members` | Anyone signed in | `admin` |
+| `npl_members` | `admin`, `leads` | `admin` |
 
 Contact details are never readable by the public. A visitor's browser can insert a registration but cannot read a single row back.
 
@@ -285,7 +285,7 @@ with a link through to each roster, plus the "keep me posted" list and (for an
 admin) the tracker. It is linked from the bottom of the home page, the header,
 and the footer, so nobody has to be told a URL.
 
-Private pages (`/admin`, `/roster`, `/track`) ask for an email and password. There is no
+Private pages (`/admin`, `/roster`, `/track`) ask for Google or an email and password. There is no
 emailed link: organizers open these on a phone mid-event, and a round trip
 through an inbox is where that falls down.
 
@@ -300,7 +300,26 @@ The checks in `src/lib/auth.ts` and `src/hooks/useAuth.ts` decide what the
 screen shows. They are not the lock — the database is. Someone who edits their
 own browser gets a page with buttons on it and nothing behind them.
 
-To add somebody, two steps:
+An admin sees every account with access under **Accounts** on `/admin`.
+
+#### Google sign-in
+
+The **Continue with Google** button appears by itself once Google is switched on
+in Supabase. Access still goes by email: a Google account whose address is not in
+`npl_members` signs in and sees nothing. Somebody who uses Google needs only step
+2 below, with their Google address.
+
+To switch it on:
+
+1. Run `supabase/RUN-ME-google-sign-in.sql` in the Supabase SQL Editor.
+2. In Google Cloud, create an OAuth client (type **Web application**) with the
+   redirect URI `https://dmiysgmhwpkrunmswtrn.supabase.co/auth/v1/callback`.
+3. In Supabase, **Authentication → Sign In / Providers → Google**: turn it on and
+   paste the client ID and secret. The secret belongs only there, never in this repo.
+4. In Supabase, **Authentication → URL Configuration → Redirect URLs**: add
+   `https://claudekovalenko.github.io/nplsocal/**`.
+
+To add somebody with a password, two steps:
 
 1. Create their login in the Supabase dashboard, under **Authentication → Users
    → Add user**.
@@ -324,7 +343,7 @@ next page load, without waiting for a session to expire.
 
 **Still to check in the Supabase dashboard** (it was returning 500 errors when
 this was set up): confirm Email auth is enabled under Authentication →
-Providers. Nothing else is needed — password sign-in does not use redirect URLs.
+Providers. Password sign-in does not use redirect URLs; Google does (above).
 
 ## Routes
 

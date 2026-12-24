@@ -61,6 +61,62 @@ export async function signIn(email: string, password: string): Promise<void> {
   }
 }
 
+/**
+ * Whether Google is switched on in the Supabase dashboard. Asked at run time so
+ * the button appears by itself once it is, and nobody is offered a dead end
+ * before then.
+ */
+export async function googleEnabled(): Promise<boolean> {
+  if (!authEnabled) return false;
+  try {
+    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string },
+    });
+    return res.ok && (await res.json())?.external?.google === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Leaves for Google and comes back to the same page. Access is still decided
+ * by `npl_members`: a Google account whose email is not on it sees nothing.
+ */
+export async function signInWithGoogle(): Promise<void> {
+  const { error } = await supabase().auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: window.location.origin + window.location.pathname,
+      // People often have a personal and a church account on one phone.
+      queryParams: { prompt: 'select_account' },
+    },
+  });
+  if (error) throw error;
+}
+
+/**
+ * Why a trip to Google failed, if it did. Read once as the app loads, because
+ * the details arrive in the address and do not stay there.
+ */
+export const returnError: string | null = (() => {
+  if (typeof window === 'undefined') return null;
+  const read = (s: string) => new URLSearchParams(s.slice(1)).get('error_description');
+  return read(window.location.hash) ?? read(window.location.search);
+})();
+
+export interface Member {
+  email: string;
+  role: Role;
+  name: string;
+}
+
+/** Everyone who can sign in to something. */
+export async function listMembers(): Promise<Member[]> {
+  const { data, error } = await supabase().from('npl_members').select('email, role, name').order('role').order('email');
+  if (error) throw error;
+  return data as Member[];
+}
+
 export async function signOut(): Promise<void> {
   if (!authEnabled) return;
   await supabase().auth.signOut();

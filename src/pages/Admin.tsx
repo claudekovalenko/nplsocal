@@ -7,6 +7,7 @@ import { totalPeople } from '@/lib/registrations';
 import { interestToCsv, listInterest, type Interest } from '@/lib/pushStore';
 import { useRegistrations } from '@/hooks/useRegistrations';
 import { useAuth } from '@/hooks/useAuth';
+import { listMembers, roleLabel, type Member } from '@/lib/auth';
 import { NoAccess, SignedInBar, SignIn } from '@/components/SignIn';
 
 type InterestRow = Interest & { createdAt: string };
@@ -114,6 +115,45 @@ function Leads() {
   );
 }
 
+/** Every account that can sign in, and what it can see. Admin only. */
+function Accounts() {
+  const [rows, setRows] = useState<Member[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    listMembers()
+      .then(setRows)
+      .catch((e) => setError((e as Error).message));
+  }, []);
+
+  return (
+    <section id="accounts" className="scroll-mt-[var(--header-h)] border-t border-line">
+      <div className="container-x py-14 md:py-20">
+        <div className="eyebrow">Accounts</div>
+        <h2 className="mt-3 text-2xl md:text-4xl">Who can sign in.</h2>
+        <p className="mt-3 max-w-xl text-sm text-muted">
+          Admins see and change everything. Leads see who registered and who asked to hear more.
+        </p>
+        {error && <p className="mt-6 text-sm text-red-400">{error}</p>}
+        {!rows && !error && <p className="py-12 text-muted">Loading…</p>}
+        {rows && (
+          <ul className="mt-8 divide-y divide-line border-y border-line">
+            {rows.map((m) => (
+              <li key={m.email} className="flex items-center justify-between gap-4 py-4">
+                <div className="min-w-0">
+                  <div className="break-words">{m.name || m.email}</div>
+                  {m.name && <div className="break-words text-sm text-muted">{m.email}</div>}
+                </div>
+                <span className="shrink-0 text-sm text-muted">{roleLabel[m.role]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /**
  * The back end: one place to sign in and reach everything that is not public.
  * Linked from the home page and the header so an organizer never has to
@@ -147,7 +187,7 @@ export default function Admin() {
             <p className="mt-4 max-w-md text-muted">
               Everything behind here is somebody's name, email and phone number, so it is not public.
             </p>
-            <SignIn auth={auth} what="Use the email and password you were given." />
+            <SignIn auth={auth} what="Use the account an admin set up for you." />
           </>
         )}
       </section>
@@ -182,6 +222,11 @@ export default function Admin() {
             <a href="#leads" className="pill">
               Keep me posted
             </a>
+            {auth.enabled && auth.isAdmin && (
+              <a href="#accounts" className="pill">
+                Accounts
+              </a>
+            )}
           </nav>
         </div>
       </section>
@@ -243,6 +288,7 @@ export default function Admin() {
       </section>
 
       <Leads />
+      {auth.enabled && auth.isAdmin && <Accounts />}
     </>
   );
 }

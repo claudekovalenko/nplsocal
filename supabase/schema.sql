@@ -63,7 +63,7 @@ $$;
 alter table public.npl_members enable row level security;
 drop policy if exists "npl_members read" on public.npl_members;
 create policy "npl_members read" on public.npl_members
-  for select to authenticated using (true);
+  for select to authenticated using (public.npl_can_see_leads());
 drop policy if exists "npl_members admin writes" on public.npl_members;
 create policy "npl_members admin writes" on public.npl_members
   for all to authenticated using (public.npl_is_admin()) with check (public.npl_is_admin());
