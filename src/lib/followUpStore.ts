@@ -45,7 +45,18 @@ export const isBlank = (p: FollowUp) => !p.name.trim() && !p.phone.trim() && !p.
  * the field sends this from their own email app, so it has to read well as
  * plain text on a phone.
  */
-export function followUpMessage(log: FieldLog) {
+/** When the follow-up was taken, in Pacific time, e.g. "Dec 31, 2026, 2:14 PM PT". */
+export const signedUpAt = (now: Date) =>
+  `${now.toLocaleString('en-US', {
+    timeZone: 'America/Los_Angeles',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })} PT`;
+
+export function followUpMessage(log: FieldLog, now = new Date()) {
   const people = log.people.filter((p) => !isBlank(p));
   const where = [log.region, log.area].filter(Boolean).join(' — ');
   const subject = people.length
@@ -55,6 +66,7 @@ export function followUpMessage(log: FieldLog) {
   const lines: string[] = [
     `Region: ${where}`,
     `Day: ${dayLabel(log.day)}`,
+    `Signed up: ${signedUpAt(now)}`,
   ];
   if (log.foundBy.trim()) lines.push(`Found by: ${log.foundBy.trim()}`);
   if (log.red + log.yellow + log.green > 0) {
