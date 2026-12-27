@@ -85,3 +85,26 @@ export function followUpMessage(log: FieldLog, now = new Date()) {
     mailto: `mailto:${followUp.sendTo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
   };
 }
+
+/** One person from the quick follow-up on the Push page: just who and how to reach them. */
+export interface QuickFollowUp {
+  name: string;
+  phone: string;
+  note: string;
+  foundBy: string;
+}
+
+export function quickFollowUpMessage(f: QuickFollowUp, now = new Date()) {
+  const who = f.name.trim() || 'Someone';
+  const subject = `Push follow-up: ${who}`;
+  const lines = [`Name: ${f.name.trim() || '(not given)'}`, `Phone: ${f.phone.trim()}`];
+  if (f.note.trim()) lines.push(`Note: ${f.note.trim()}`);
+  if (f.foundBy.trim()) lines.push(`Found by: ${f.foundBy.trim()}`);
+  lines.push(`Signed up: ${signedUpAt(now)}`);
+  const body = lines.join('\n');
+  return {
+    subject,
+    body,
+    mailto: `mailto:${followUp.sendTo}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+  };
+}

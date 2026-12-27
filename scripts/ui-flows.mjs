@@ -227,11 +227,9 @@ await page.goto(BASE + '/push', { waitUntil: 'networkidle' });
 const pushHeading = (await page.textContent('h1')) || '';
 check('push hub loads', /Push/i.test(pushHeading), pushHeading.replace(/\s+/g, ' ').trim());
 
-// All four days are shown side by side, each with its own blocks.
-const dayCards = await page.locator('#schedule [data-day]').count();
-check('schedule shows every day', dayCards === 4, `${dayCards} days`);
-const emptyDays = await page.locator('#schedule [data-day]').evaluateAll((els) => els.filter((el) => !el.querySelector('ol li')).length);
-check('every day has its schedule', emptyDays === 0, `${emptyDays} empty`);
+// The calendar is gone; a follow-up form takes a name and phone number.
+check('push page has no calendar', (await page.locator('#schedule').count()) === 0);
+check('push page takes a follow-up', (await page.locator('#follow-ups input[type="tel"][required]').count()) === 1);
 
 // The big buttons at the top lead to each part, and the teams section is there.
 const bigButtons = await page.locator('section').first().locator('a').count();
