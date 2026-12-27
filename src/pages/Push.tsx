@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MessageCircle, MapPin, ClipboardList, CalendarDays, type LucideIcon } from 'lucide-react';
-import { push, outreach, teams, PUSH_EVENT_ID, type ScheduleDay } from '@/content/push';
+import { MessageCircle, ClipboardList, UserPlus, type LucideIcon } from 'lucide-react';
+import { push, outreach, teams, PUSH_EVENT_ID } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
 import { events } from '@/content';
@@ -12,32 +12,9 @@ import { useLiveSpots } from '@/hooks/useLiveSpots';
 import { VenueAddress, venueName } from '@/components/EventCard';
 import { AddToCalendar } from '@/components/EventActions';
 import PushReportForm from '@/components/PushReportForm';
+import QuickFollowUp from '@/components/QuickFollowUp';
 
 
-
-/** One day of the schedule as a card, so all four sit side by side. */
-function DayCard({ day }: { day: ScheduleDay }) {
-  return (
-    <li data-day={day.date} className="card flex flex-col p-5">
-      <div className="eyebrow">{dayLabel(day.date)}</div>
-      {day.summary && <p className="mt-2 text-sm text-muted">{day.summary}</p>}
-      {day.place && (
-        <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted">
-          <MapPin className="h-3.5 w-3.5" /> {day.place}
-        </p>
-      )}
-      <ol className="mt-4 space-y-3">
-        {day.blocks.map((b) => (
-          <li key={(b.time ?? '') + b.title} className="border-l-2 border-line pl-3" style={b.kind === 'celebrate' ? { borderColor: 'var(--accent)' } : undefined}>
-            {b.time && <span className="block text-xs tabular-nums text-faint">{b.time}</span>}
-            <span className={b.kind === 'celebrate' ? 'text-accent' : ''}>{b.title}</span>
-            {b.detail && <span className="mt-0.5 block text-sm text-muted">{b.detail}</span>}
-          </li>
-        ))}
-      </ol>
-    </li>
-  );
-}
 
 /** Every section shares one shape: a heading column and a content column. */
 function Block({
@@ -216,7 +193,7 @@ export default function Push() {
           {/* Everything else, one tap each. */}
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" primary />
-            <BigButton href="#schedule" icon={CalendarDays} label="Schedule" hint="Four days" />
+            <BigButton href="#follow-ups" icon={UserPlus} label="Follow-up" hint="Name and phone" />
             {push.signalUrl && <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />}
           </div>
           {event && (
@@ -234,15 +211,6 @@ export default function Push() {
           </p>
         </div>
       )}
-
-      {/* Schedule: all four days at once. */}
-      <Block id="schedule" eyebrow="Calendar" title="Four days, start to finish." wide tint>
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {push.schedule.map((d) => (
-            <DayCard key={d.date} day={d} />
-          ))}
-        </ol>
-      </Block>
 
       {/* The tracker, right here: live totals and the report form. */}
       <Block id="tracker" eyebrow="Tracker" title="Track your day." lead="Tap in your team's numbers and send. The totals update live for everyone." wide>
@@ -277,8 +245,15 @@ export default function Push() {
           />
         </div>
         <Link to="/tracker?tool=spot" className="mt-4 inline-block text-sm text-muted underline underline-offset-4 hover:text-fg">
-          Add a place to the map or log a follow-up in the full tracker
+          Add a place to the map in the full tracker
         </Link>
+      </Block>
+
+      {/* Someone who wants a follow-up: their name and number, sent by email. */}
+      <Block id="follow-ups" eyebrow="Follow-ups" title="Met someone who wants a follow-up?" lead="If they're happy to hear from us, add their name and phone number. It goes by email to the follow-up team." wide tint>
+        <div className="max-w-3xl">
+          <QuickFollowUp />
+        </div>
       </Block>
     </>
   );
