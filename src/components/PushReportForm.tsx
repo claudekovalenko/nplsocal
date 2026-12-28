@@ -48,7 +48,7 @@ export default function PushReportForm({
     ...remembered(),
   }));
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'queued'>('idle');
-  const [people, setPeople] = useState<FollowUpPerson[]>([]);
+  const [people, setPeople] = useState<FollowUpPerson[]>([emptyPerson()]);
   const [mailto, setMailto] = useState('');
   const [error, setError] = useState('');
   const [otherDay, setOtherDay] = useState(form.day !== today);
@@ -122,7 +122,7 @@ export default function PushReportForm({
           className="btn-secondary mt-6"
           onClick={() => {
             setForm({ ...emptyReport(eventId, form.day), ...remembered() });
-            setPeople([]);
+            setPeople([emptyPerson()]);
             setMailto('');
             setState('idle');
           }}
@@ -202,9 +202,24 @@ export default function PushReportForm({
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className="sr-only">Follow-ups</legend>
-        <div className="space-y-2">
+      {/* Its own highlighted box, always open, so nobody sends a report and misses it. */}
+      <fieldset
+        id="follow-up"
+        aria-labelledby="follow-up-title"
+        className="rounded-xl border-2 border-accent bg-accent/10 p-4 scroll-mt-[calc(var(--header-h)_+_1rem)]"
+      >
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-bg">
+            <UserPlus className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h3 id="follow-up-title" className="text-xl leading-tight">
+              Follow-ups
+            </h3>
+            <p className="mt-0.5 text-sm text-muted">Did someone want to hear more? Add their name and number.</p>
+          </div>
+        </div>
+        <div className="mt-4 space-y-2">
           {people.map((p, i) => (
             <div key={i} className="grid gap-2 sm:grid-cols-2">
               <input
@@ -233,16 +248,14 @@ export default function PushReportForm({
             </div>
           ))}
         </div>
-        {people.length > 0 && (
-          <p className="mt-2 text-xs text-faint">Only people who said yes to a call or text. Never shown on the site.</p>
-        )}
+        <p className="mt-2 text-xs text-muted">Only people who said yes to a call or text. Never shown on the site.</p>
         {people.length < LIMITS.people && (
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-fg"
+            className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-fg hover:underline"
             onClick={() => setPeople((all) => [...all, emptyPerson()])}
           >
-            <UserPlus className="h-4 w-4" /> {people.length ? 'Add another person' : 'Add a follow-up'}
+            <Plus className="h-4 w-4" /> Add another person
           </button>
         )}
       </fieldset>

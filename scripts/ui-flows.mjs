@@ -229,7 +229,6 @@ check('push hub loads', /Push/i.test(pushHeading), pushHeading.replace(/\s+/g, '
 
 // Three parts: the map, a short calendar, and one tracker that also takes follow-ups.
 check('calendar shows every day', (await page.locator('#schedule [data-day]').count()) === 4);
-await page.locator('#tracker').getByRole('button', { name: 'Add a follow-up' }).click();
 check('follow-ups are part of the tracker', (await page.locator('#tracker input[type="tel"]').count()) === 1 && (await page.locator('#follow-ups').count()) === 0);
 
 // The big buttons at the top lead to each part, and the teams section is there.
