@@ -251,7 +251,7 @@ export default function Push() {
           {status === 'live' ? `Live · updated ${ago} · ` : status === 'offline' ? `No signal · last updated ${ago || 'never'} · ` : ''}
           {all.reports ? `${all.reports} team report${all.reports === 1 ? '' : 's'} so far.` : 'Numbers appear as teams send their reports.'}
         </p>
-        <div id="report" className="mt-6 max-w-3xl">
+        <div id="report" className="mt-6 max-w-xl">
           <PushReportForm
             eventId={PUSH_EVENT_ID}
             days={pushDays}
