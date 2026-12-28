@@ -10,7 +10,6 @@ import { flushPending, pendingCount, sumTotals } from '@/lib/pushStore';
 import { useLiveTotals, useAgo } from '@/hooks/useLiveTotals';
 import { useLiveSpots } from '@/hooks/useLiveSpots';
 import { VenueAddress, venueName } from '@/components/EventCard';
-import { AddToCalendar } from '@/components/EventActions';
 import PushReportForm from '@/components/PushReportForm';
 import { TOTALS } from '@/lib/lights';
 import { flushFollowUps, pendingFollowUps } from '@/lib/followUpStore';
@@ -196,11 +195,6 @@ export default function Push() {
             <BigButton href="#schedule" icon={CalendarDays} label="Calendar" hint="Four days" />
             {push.signalUrl && <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />}
           </div>
-          {event && (
-            <div className="mt-4">
-              <AddToCalendar event={event} />
-            </div>
-          )}
         </div>
       </section>
 
