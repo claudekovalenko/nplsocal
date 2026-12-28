@@ -5,13 +5,7 @@ import { emptyReport, submitReport, type PushReport } from '@/lib/pushStore';
 import { LIMITS } from '@/lib/limits';
 import { teams, teamLabel } from '@/content/push';
 
-const COUNTS: { key: keyof PushReport; label: string; hint: string }[] = [
-  { key: 'conversations', label: 'Conversations', hint: 'Spiritual conversations started' },
-  { key: 'gospelShared', label: 'Gospel shared', hint: 'Heard the whole gospel' },
-  { key: 'responded', label: 'Responded', hint: 'Repented and believed' },
-  { key: 'baptized', label: 'Baptized', hint: '' },
-  { key: 'groupsStarted', label: 'Groups started', hint: '' },
-];
+import { LIGHTS } from '@/lib/lights';
 
 /** Your name and area, kept on this phone so the next report is already filled in. */
 const WHO = 'npl:reporter';
@@ -25,8 +19,8 @@ function remembered(): Partial<PushReport> {
 }
 
 /**
- * End-of-day report from a team in the field. Short on purpose: five numbers
- * and two optional boxes, so it can be filled in standing on a sidewalk.
+ * End-of-day report from a team in the field. Short on purpose: your name,
+ * your team and three lights, so it can be filled in standing on a sidewalk.
  */
 export default function PushReportForm({
   eventId,
@@ -130,19 +124,22 @@ export default function PushReportForm({
       )}
 
       <fieldset>
-        <legend className="eyebrow">Today's numbers</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {COUNTS.map((c) => {
-            const v = form[c.key] as number;
+        <legend className="eyebrow">Today's lights</legend>
+        <div className="mt-2 grid gap-2">
+          {LIGHTS.map((c) => {
+            const v = form[c.key];
             return (
-              <div key={String(c.key)} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
-                <label htmlFor={`count-${String(c.key)}`} className="min-w-0 flex-1">
-                  <span className="block text-sm">{c.label}</span>
-                  {c.hint && <span className="block text-[11px] leading-tight text-faint">{c.hint}</span>}
+              <div key={c.key} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
+                <label htmlFor={`count-${c.key}`} className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className={`h-4 w-4 shrink-0 rounded-full ${c.dot}`} aria-hidden />
+                  <span>
+                    <span className="block text-sm">{c.plural}</span>
+                    <span className="block text-[11px] leading-tight text-faint">{c.hint}</span>
+                  </span>
                 </label>
                 <button
                   type="button"
-                  aria-label={`One fewer: ${c.label}`}
+                  aria-label={`One fewer: ${c.plural}`}
                   onClick={() => setNum(c.key, v - 1)}
                   disabled={v <= 0}
                   className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong text-muted transition hover:text-fg disabled:opacity-30"
@@ -150,7 +147,7 @@ export default function PushReportForm({
                   <Minus className="h-4 w-4" />
                 </button>
                 <input
-                  id={`count-${String(c.key)}`}
+                  id={`count-${c.key}`}
                   type="number"
                   min={0}
                   max={LIMITS.count}
@@ -162,7 +159,7 @@ export default function PushReportForm({
                 />
                 <button
                   type="button"
-                  aria-label={`One more: ${c.label}`}
+                  aria-label={`One more: ${c.plural}`}
                   onClick={() => setNum(c.key, v + 1)}
                   className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-fg text-bg transition hover:opacity-90"
                 >
@@ -195,29 +192,6 @@ export default function PushReportForm({
           </p>
         )}
       </div>
-
-      <details className="group" open={!!(form.story || form.prayer)}>
-        <summary className="cursor-pointer list-none text-sm text-muted hover:text-fg">
-          <span className="underline underline-offset-2">Add a story or prayer request</span> (optional)
-        </summary>
-        <div className="mt-4 space-y-5">
-          <label className="block">
-            <span className="eyebrow">A story worth telling</span>
-            <textarea
-              rows={3}
-              className="field mt-2"
-              maxLength={LIMITS.story}
-              value={form.story}
-              onChange={(e) => set('story', e.target.value)}
-              placeholder="Who did you meet? What happened?"
-            />
-          </label>
-          <label className="block">
-            <span className="eyebrow">Anything to pray for</span>
-            <textarea rows={2} className="field mt-2" maxLength={LIMITS.prayer} value={form.prayer} onChange={(e) => set('prayer', e.target.value)} />
-          </label>
-        </div>
-      </details>
 
       <button type="submit" className="btn-primary min-w-40" disabled={state === 'sending'}>
         {state === 'sending' ? 'Sending…' : 'Send report'}
