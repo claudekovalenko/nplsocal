@@ -9,16 +9,10 @@ import { useLiveTotals, useAgo, type LiveStatus } from '@/hooks/useLiveTotals';
 import { useOnline } from '@/hooks/useOnline';
 import PushReportForm from '@/components/PushReportForm';
 import QuickFollowUp from '@/components/QuickFollowUp';
+import { LIGHTS } from '@/lib/lights';
 import SpotForm from '@/components/SpotForm';
 import { flushSpots, pendingSpots } from '@/lib/spotsStore';
 
-const STATS = [
-  ['conversations', 'Conversations', 'Talks'],
-  ['gospelShared', 'Heard the gospel', 'Gospel'],
-  ['responded', 'Responded', 'Resp.'],
-  ['baptized', 'Baptized', 'Bapt.'],
-  ['groupsStarted', 'Groups started', 'Groups'],
-] as const;
 
 type View = 'week' | 'push' | 'all';
 type Tool = 'report' | 'follow-up' | 'spot';
@@ -27,7 +21,7 @@ interface Row extends DayTotals {
   highlight?: boolean;
 }
 
-const empty = (day: string): DayTotals => ({ day, conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, reports: 0 });
+const empty = (day: string): DayTotals => ({ day, conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, reports: 0 });
 const add = (a: DayTotals, b: DayTotals): DayTotals => ({
   day: a.day,
   conversations: a.conversations + b.conversations,
@@ -35,6 +29,9 @@ const add = (a: DayTotals, b: DayTotals): DayTotals => ({
   responded: a.responded + b.responded,
   baptized: a.baptized + b.baptized,
   groupsStarted: a.groupsStarted + b.groupsStarted,
+  red: a.red + b.red,
+  yellow: a.yellow + b.yellow,
+  green: a.green + b.green,
   reports: a.reports + b.reports,
 });
 const shortDate = (day: string) =>
@@ -172,21 +169,21 @@ export default function Tracker() {
         <div>
           <div className="eyebrow">#NoPlaceLeft · LA &amp; OC</div>
           <h1 className="mt-2 text-4xl md:text-5xl">Tracker</h1>
-          <p className="mt-2 max-w-lg text-muted">Tap in your team's numbers and send. The totals update live for everyone.</p>
+          <p className="mt-2 max-w-lg text-muted">Count your red, yellow and green lights and send. The totals update live for everyone.</p>
         </div>
         <StatusPill status={online ? status : 'offline'} ago={ago} onRefresh={refresh} />
       </div>
 
       {/* The numbers: the push while it runs, every report otherwise. */}
       <p className="mt-8 text-xs text-faint">{caption}</p>
-      <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-5">
-        {STATS.map(([key, label], i) => (
-          // Five tiles in two columns on a phone: the last one takes the full row.
-          <div key={key} className={`bg-bg px-4 py-5 text-center ${i === STATS.length - 1 ? 'col-span-2 sm:col-span-1' : ''}`}>
-            <dd>
-              <LiveNumber value={all[key]} className="text-3xl font-light tracking-tight md:text-4xl" />
+      <dl className="mt-2 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+        {LIGHTS.map((l) => (
+          <div key={l.key} className="bg-bg px-2 py-5 text-center">
+            <dd className="flex items-center justify-center gap-2">
+              <span className={`h-3 w-3 rounded-full ${l.dot}`} aria-hidden />
+              <LiveNumber value={all[l.key]} className="text-3xl font-light tracking-tight md:text-4xl" />
             </dd>
-            <dt className="eyebrow mt-1 !tracking-[0.12em]">{label}</dt>
+            <dt className="eyebrow mt-1 !tracking-[0.12em]">{l.plural}</dt>
           </div>
         ))}
       </dl>

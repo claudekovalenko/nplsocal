@@ -13,6 +13,7 @@ import { VenueAddress, venueName } from '@/components/EventCard';
 import { AddToCalendar } from '@/components/EventActions';
 import PushReportForm from '@/components/PushReportForm';
 import QuickFollowUp from '@/components/QuickFollowUp';
+import { LIGHTS } from '@/lib/lights';
 
 
 
@@ -192,7 +193,7 @@ export default function Push() {
 
           {/* Everything else, one tap each. */}
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Tap in your numbers" primary />
+            <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Red, yellow, green" primary />
             <BigButton href="#follow-ups" icon={UserPlus} label="Follow-up" hint="Name and phone" />
             {push.signalUrl && <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />}
           </div>
@@ -213,20 +214,15 @@ export default function Push() {
       )}
 
       {/* The tracker, right here: live totals and the report form. */}
-      <Block id="tracker" eyebrow="Tracker" title="Track your day." lead="Tap in your team's numbers and send. The totals update live for everyone." wide>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-5">
-          {(
-            [
-              ['Conversations', all.conversations],
-              ['Heard the gospel', all.gospelShared],
-              ['Responded', all.responded],
-              ['Baptized', all.baptized],
-              ['Groups started', all.groupsStarted],
-            ] as const
-          ).map(([label, n], i) => (
-            <div key={label} className={`bg-bg px-2 py-4 text-center ${i === 4 ? 'col-span-2 sm:col-span-1' : ''}`}>
-              <dd className="text-2xl font-light tabular-nums tracking-tight md:text-3xl">{n.toLocaleString('en-US')}</dd>
-              <dt className="eyebrow mt-1 !tracking-[0.12em]">{label}</dt>
+      <Block id="tracker" eyebrow="Tracker" title="Track your day." lead="Count your red, yellow and green lights and send. The totals update live for everyone." wide>
+        <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+          {LIGHTS.map((l) => (
+            <div key={l.key} className="bg-bg px-2 py-4 text-center">
+              <dd className="flex items-center justify-center gap-2 text-2xl font-light tabular-nums tracking-tight md:text-3xl">
+                <span className={`h-3 w-3 rounded-full ${l.dot}`} aria-hidden />
+                {all[l.key].toLocaleString('en-US')}
+              </dd>
+              <dt className="eyebrow mt-1 !tracking-[0.12em]">{l.plural}</dt>
             </div>
           ))}
         </dl>

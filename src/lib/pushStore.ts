@@ -13,6 +13,10 @@ export interface PushReport {
   responded: number;
   baptized: number;
   groupsStarted: number;
+  /** Lights the team found: not interested, open, wants to meet again. */
+  red: number;
+  yellow: number;
+  green: number;
   story: string;
   prayer: string;
 }
@@ -24,6 +28,9 @@ export interface DayTotals {
   responded: number;
   baptized: number;
   groupsStarted: number;
+  red: number;
+  yellow: number;
+  green: number;
   reports: number;
 }
 
@@ -53,6 +60,9 @@ export const emptyReport = (eventId: string, day: string): PushReport => ({
   responded: 0,
   baptized: 0,
   groupsStarted: 0,
+  red: 0,
+  yellow: 0,
+  green: 0,
   story: '',
   prayer: '',
 });
@@ -113,6 +123,9 @@ const reportRow = (r: PushReport) => ({
   responded: r.responded,
   baptized: r.baptized,
   groups_started: r.groupsStarted,
+  red: r.red ?? 0,
+  yellow: r.yellow ?? 0,
+  green: r.green ?? 0,
   story: r.story,
   prayer: r.prayer,
 });
@@ -234,6 +247,9 @@ type TotalsRow = {
   responded: number;
   baptized: number;
   groups_started: number;
+  red?: number;
+  yellow?: number;
+  green?: number;
   reports: number;
 };
 const toTotals = (d: TotalsRow): DayTotals => ({
@@ -243,6 +259,9 @@ const toTotals = (d: TotalsRow): DayTotals => ({
   responded: Number(d.responded) || 0,
   baptized: Number(d.baptized) || 0,
   groupsStarted: Number(d.groups_started) || 0,
+  red: Number(d.red) || 0,
+  yellow: Number(d.yellow) || 0,
+  green: Number(d.green) || 0,
   reports: Number(d.reports) || 0,
 });
 
@@ -274,6 +293,9 @@ export async function fetchTotals(eventId: string): Promise<DayTotals[]> {
             responded: a.responded + r.responded,
             baptized: a.baptized + r.baptized,
             groupsStarted: a.groupsStarted + r.groupsStarted,
+            red: a.red + r.red,
+            yellow: a.yellow + r.yellow,
+            green: a.green + r.green,
             reports: a.reports + r.reports,
           }
         : r,
@@ -291,9 +313,12 @@ export const sumTotals = (rows: DayTotals[]) =>
       responded: a.responded + r.responded,
       baptized: a.baptized + r.baptized,
       groupsStarted: a.groupsStarted + r.groupsStarted,
+      red: a.red + r.red,
+      yellow: a.yellow + r.yellow,
+      green: a.green + r.green,
       reports: a.reports + r.reports,
     }),
-    { day: 'all', conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, reports: 0 },
+    { day: 'all', conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, reports: 0 },
   );
 
 /**
