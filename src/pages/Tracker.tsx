@@ -10,6 +10,7 @@ import { useOnline } from '@/hooks/useOnline';
 import PushReportForm from '@/components/PushReportForm';
 import QuickFollowUp from '@/components/QuickFollowUp';
 import { LIGHTS } from '@/lib/lights';
+import { flushFollowUps } from '@/lib/followUpStore';
 import SpotForm from '@/components/SpotForm';
 import { flushSpots, pendingSpots } from '@/lib/spotsStore';
 
@@ -21,7 +22,7 @@ interface Row extends DayTotals {
   highlight?: boolean;
 }
 
-const empty = (day: string): DayTotals => ({ day, conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, reports: 0 });
+const empty = (day: string): DayTotals => ({ day, conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, followups: 0, reports: 0 });
 const add = (a: DayTotals, b: DayTotals): DayTotals => ({
   day: a.day,
   conversations: a.conversations + b.conversations,
@@ -32,6 +33,7 @@ const add = (a: DayTotals, b: DayTotals): DayTotals => ({
   red: a.red + b.red,
   yellow: a.yellow + b.yellow,
   green: a.green + b.green,
+  followups: a.followups + b.followups,
   reports: a.reports + b.reports,
 });
 const shortDate = (day: string) =>
@@ -142,7 +144,7 @@ export default function Tracker() {
   // Anything saved without signal goes out as soon as there is some.
   useEffect(() => {
     const send = () =>
-      Promise.allSettled([flushPending(), flushSpots()]).finally(() => setQueued(pendingCount() + pendingSpots()));
+      Promise.allSettled([flushPending(), flushSpots(), flushFollowUps()]).finally(() => setQueued(pendingCount() + pendingSpots()));
     send();
     window.addEventListener('online', send);
     return () => window.removeEventListener('online', send);
@@ -176,7 +178,7 @@ export default function Tracker() {
 
       {/* The numbers: the push while it runs, every report otherwise. */}
       <p className="mt-8 text-xs text-faint">{caption}</p>
-      <dl className="mt-2 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+      <dl className="mt-2 grid grid-cols-2 gap-px sm:grid-cols-4 overflow-hidden rounded-xl border border-line bg-line">
         {LIGHTS.map((l) => (
           <div key={l.key} className="bg-bg px-2 py-5 text-center">
             <dd className="flex items-center justify-center gap-2">
@@ -186,6 +188,12 @@ export default function Tracker() {
             <dt className="eyebrow mt-1 !tracking-[0.12em]">{l.plural}</dt>
           </div>
         ))}
+        <div className="bg-bg px-2 py-5 text-center">
+          <dd>
+            <LiveNumber value={all.followups} className="text-3xl font-light tracking-tight md:text-4xl" />
+          </dd>
+          <dt className="eyebrow mt-1 !tracking-[0.12em]">Follow-ups</dt>
+        </div>
       </dl>
       <p className="mt-2 text-xs text-faint">
         {all.reports
@@ -256,7 +264,7 @@ export default function Tracker() {
               follow-up team.
             </p>
             <div className="mt-6">
-              <QuickFollowUp />
+              <QuickFollowUp eventFor={eventFor} />
             </div>
           </div>
         )}

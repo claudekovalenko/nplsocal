@@ -244,7 +244,7 @@ await page.goto(BASE + '/push/tracker', { waitUntil: 'networkidle' });
 check('old tracker link redirects', new URL(page.url()).pathname.endsWith('/tracker'), page.url());
 check('tracker loads', /Tracker/.test((await page.textContent('h1')) || ''));
 const tiles = await page.locator('main dl > div').count();
-check('tracker shows red, yellow and green', tiles === 3, `${tiles} tiles`);
+check('tracker shows the lights and follow-ups', tiles === 4, `${tiles} tiles`);
 await page.goto(BASE + '/tracker', { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'Different day' }).click();
 const reportDays = await page.locator('#report select').first().locator('option').count();

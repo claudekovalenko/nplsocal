@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MessageCircle, ClipboardList, UserPlus, type LucideIcon } from 'lucide-react';
-import { push, outreach, teams, PUSH_EVENT_ID } from '@/content/push';
+import { push, outreach, teams, PUSH_EVENT_ID, FIELD_EVENT_ID } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
 import { events } from '@/content';
@@ -14,6 +14,7 @@ import { AddToCalendar } from '@/components/EventActions';
 import PushReportForm from '@/components/PushReportForm';
 import QuickFollowUp from '@/components/QuickFollowUp';
 import { LIGHTS } from '@/lib/lights';
+import { flushFollowUps } from '@/lib/followUpStore';
 
 
 
@@ -99,6 +100,7 @@ export default function Push() {
   useEffect(() => {
     // Anything captured while offline goes out as soon as the page opens.
     flushPending().finally(() => setQueued(pendingCount()));
+    flushFollowUps();
   }, []);
 
   // The forms moved to the tracker; old links to #report and #follow-up follow them.
@@ -215,7 +217,7 @@ export default function Push() {
 
       {/* The tracker, right here: live totals and the report form. */}
       <Block id="tracker" eyebrow="Tracker" title="Track your day." lead="Count your red, yellow and green lights and send. The totals update live for everyone." wide>
-        <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">
+        <dl className="grid grid-cols-2 gap-px sm:grid-cols-4 overflow-hidden rounded-xl border border-line bg-line">
           {LIGHTS.map((l) => (
             <div key={l.key} className="bg-bg px-2 py-4 text-center">
               <dd className="flex items-center justify-center gap-2 text-2xl font-light tabular-nums tracking-tight md:text-3xl">
@@ -225,6 +227,10 @@ export default function Push() {
               <dt className="eyebrow mt-1 !tracking-[0.12em]">{l.plural}</dt>
             </div>
           ))}
+          <div className="bg-bg px-2 py-4 text-center">
+            <dd className="text-2xl font-light tabular-nums tracking-tight md:text-3xl">{all.followups.toLocaleString('en-US')}</dd>
+            <dt className="eyebrow mt-1 !tracking-[0.12em]">Follow-ups</dt>
+          </div>
         </dl>
         <p className="mt-2 text-xs text-faint">
           {status === 'live' ? `Live · updated ${ago} · ` : status === 'offline' ? `No signal · last updated ${ago || 'never'} · ` : ''}
@@ -248,7 +254,7 @@ export default function Push() {
       {/* Someone who wants a follow-up: their name and number, sent by email. */}
       <Block id="follow-ups" eyebrow="Follow-ups" title="Met someone who wants a follow-up?" lead="If they're happy to hear from us, add their name and phone number." wide tint>
         <div className="max-w-3xl">
-          <QuickFollowUp />
+          <QuickFollowUp eventFor={(d) => (pushDays.includes(d) ? PUSH_EVENT_ID : FIELD_EVENT_ID)} />
         </div>
       </Block>
     </>

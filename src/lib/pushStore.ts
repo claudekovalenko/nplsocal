@@ -31,6 +31,8 @@ export interface DayTotals {
   red: number;
   yellow: number;
   green: number;
+  /** People who asked for a follow-up (counted only; who they are stays private). */
+  followups: number;
   reports: number;
 }
 
@@ -250,6 +252,7 @@ type TotalsRow = {
   red?: number;
   yellow?: number;
   green?: number;
+  followups?: number;
   reports: number;
 };
 const toTotals = (d: TotalsRow): DayTotals => ({
@@ -262,6 +265,7 @@ const toTotals = (d: TotalsRow): DayTotals => ({
   red: Number(d.red) || 0,
   yellow: Number(d.yellow) || 0,
   green: Number(d.green) || 0,
+  followups: Number(d.followups) || 0,
   reports: Number(d.reports) || 0,
 });
 
@@ -296,6 +300,7 @@ export async function fetchTotals(eventId: string): Promise<DayTotals[]> {
             red: a.red + r.red,
             yellow: a.yellow + r.yellow,
             green: a.green + r.green,
+            followups: a.followups + r.followups,
             reports: a.reports + r.reports,
           }
         : r,
@@ -316,9 +321,10 @@ export const sumTotals = (rows: DayTotals[]) =>
       red: a.red + r.red,
       yellow: a.yellow + r.yellow,
       green: a.green + r.green,
+      followups: a.followups + r.followups,
       reports: a.reports + r.reports,
     }),
-    { day: 'all', conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, reports: 0 },
+    { day: 'all', conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, followups: 0, reports: 0 },
   );
 
 /**
