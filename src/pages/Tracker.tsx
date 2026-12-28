@@ -8,21 +8,20 @@ import { flushPending, pendingCount, sumTotals, type DayTotals } from '@/lib/pus
 import { useLiveTotals, useAgo, type LiveStatus } from '@/hooks/useLiveTotals';
 import { useOnline } from '@/hooks/useOnline';
 import PushReportForm from '@/components/PushReportForm';
-import QuickFollowUp from '@/components/QuickFollowUp';
-import { LIGHTS } from '@/lib/lights';
-import { flushFollowUps } from '@/lib/followUpStore';
+import { TOTALS } from '@/lib/lights';
+import { flushFollowUps, pendingFollowUps } from '@/lib/followUpStore';
 import SpotForm from '@/components/SpotForm';
 import { flushSpots, pendingSpots } from '@/lib/spotsStore';
 
 
 type View = 'week' | 'push' | 'all';
-type Tool = 'report' | 'follow-up' | 'spot';
+type Tool = 'report' | 'spot';
 interface Row extends DayTotals {
   label: string;
   highlight?: boolean;
 }
 
-const empty = (day: string): DayTotals => ({ day, conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, followups: 0, reports: 0 });
+const empty = (day: string): DayTotals => ({ day, conversations: 0, gospelShared: 0, responded: 0, baptized: 0, groupsStarted: 0, red: 0, yellow: 0, green: 0, prayers: 0, followups: 0, reports: 0 });
 const add = (a: DayTotals, b: DayTotals): DayTotals => ({
   day: a.day,
   conversations: a.conversations + b.conversations,
@@ -33,6 +32,7 @@ const add = (a: DayTotals, b: DayTotals): DayTotals => ({
   red: a.red + b.red,
   yellow: a.yellow + b.yellow,
   green: a.green + b.green,
+  prayers: a.prayers + b.prayers,
   followups: a.followups + b.followups,
   reports: a.reports + b.reports,
 });
@@ -130,9 +130,9 @@ export default function Tracker() {
   const ago = useAgo(updatedAt);
   const online = useOnline();
   const [params, setParams] = useSearchParams();
-  const tool: Tool = params.get('tool') === 'follow-up' ? 'follow-up' : params.get('tool') === 'spot' ? 'spot' : 'report';
+  const tool: Tool = params.get('tool') === 'spot' ? 'spot' : 'report';
   const view: View = duringPush ? 'push' : 'all';
-  const [queued, setQueued] = useState(pendingCount() + pendingSpots());
+  const [queued, setQueued] = useState(pendingCount() + pendingSpots() + pendingFollowUps());
 
   const setParam = (k: string, v: string | null) => {
     const next = new URLSearchParams(params);
@@ -144,7 +144,7 @@ export default function Tracker() {
   // Anything saved without signal goes out as soon as there is some.
   useEffect(() => {
     const send = () =>
-      Promise.allSettled([flushPending(), flushSpots(), flushFollowUps()]).finally(() => setQueued(pendingCount() + pendingSpots()));
+      Promise.allSettled([flushPending(), flushSpots(), flushFollowUps()]).finally(() => setQueued(pendingCount() + pendingSpots() + pendingFollowUps()));
     send();
     window.addEventListener('online', send);
     return () => window.removeEventListener('online', send);
@@ -171,29 +171,23 @@ export default function Tracker() {
         <div>
           <div className="eyebrow">#NoPlaceLeft · LA &amp; OC</div>
           <h1 className="mt-2 text-4xl md:text-5xl">Tracker</h1>
-          <p className="mt-2 max-w-lg text-muted">Count your red, yellow and green lights and send. The totals update live for everyone.</p>
+          <p className="mt-2 max-w-lg text-muted">Your numbers and any follow-ups, in one go. The totals update live for everyone.</p>
         </div>
         <StatusPill status={online ? status : 'offline'} ago={ago} onRefresh={refresh} />
       </div>
 
       {/* The numbers: the push while it runs, every report otherwise. */}
       <p className="mt-8 text-xs text-faint">{caption}</p>
-      <dl className="mt-2 grid grid-cols-2 gap-px sm:grid-cols-4 overflow-hidden rounded-xl border border-line bg-line">
-        {LIGHTS.map((l) => (
-          <div key={l.key} className="bg-bg px-2 py-5 text-center">
+      <dl className="mt-2 grid grid-cols-3 gap-px sm:grid-cols-6 overflow-hidden rounded-xl border border-line bg-line">
+        {TOTALS.map((t) => (
+          <div key={t.key} className="bg-bg px-2 py-5 text-center">
             <dd className="flex items-center justify-center gap-2">
-              <span className={`h-3 w-3 rounded-full ${l.dot}`} aria-hidden />
-              <LiveNumber value={all[l.key]} className="text-3xl font-light tracking-tight md:text-4xl" />
+              {t.dot && <span className={`h-3 w-3 rounded-full ${t.dot}`} aria-hidden />}
+              <LiveNumber value={all[t.key]} className="text-3xl font-light tracking-tight md:text-4xl" />
             </dd>
-            <dt className="eyebrow mt-1 !tracking-[0.12em]">{l.plural}</dt>
+            <dt className="eyebrow mt-1 !tracking-[0.08em]">{t.label}</dt>
           </div>
         ))}
-        <div className="bg-bg px-2 py-5 text-center">
-          <dd>
-            <LiveNumber value={all.followups} className="text-3xl font-light tracking-tight md:text-4xl" />
-          </dd>
-          <dt className="eyebrow mt-1 !tracking-[0.12em]">Follow-ups</dt>
-        </div>
       </dl>
       <p className="mt-2 text-xs text-faint">
         {all.reports
@@ -215,7 +209,6 @@ export default function Tracker() {
             [
               ['report', 'Report your day'],
               ['spot', 'Add a place'],
-              ['follow-up', 'Log a follow-up'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -243,28 +236,18 @@ export default function Tracker() {
                 days={reportDays}
                 onSent={() => {
                   refresh();
-                  setQueued(pendingCount());
+                  setQueued(pendingCount() + pendingSpots() + pendingFollowUps());
                 }}
               />
             </div>
           </div>
-        ) : tool === 'spot' ? (
+        ) : (
           <div id="spot" role="tabpanel" className="mt-6">
             <p className="max-w-xl text-sm text-muted">
               Where did your team go? Tap the region and it shows on the push map. No names, just the place.
             </p>
             <div className="mt-6">
               <SpotForm days={reportDays} eventFor={eventFor} />
-            </div>
-          </div>
-        ) : (
-          <div id="follow-up" role="tabpanel" className="mt-6">
-            <p className="max-w-xl text-sm text-muted">
-              Met someone who wants a follow-up? Add their name and phone number. Send opens your email, ready to go to the
-              follow-up team.
-            </p>
-            <div className="mt-6">
-              <QuickFollowUp eventFor={eventFor} />
             </div>
           </div>
         )}

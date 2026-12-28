@@ -227,9 +227,9 @@ await page.goto(BASE + '/push', { waitUntil: 'networkidle' });
 const pushHeading = (await page.textContent('h1')) || '';
 check('push hub loads', /Push/i.test(pushHeading), pushHeading.replace(/\s+/g, ' ').trim());
 
-// The calendar is gone; a follow-up form takes a name and phone number.
-check('push page has no calendar', (await page.locator('#schedule').count()) === 0);
-check('push page takes a follow-up', (await page.locator('#follow-ups input[type="tel"][required]').count()) === 1);
+// Three parts: the map, a short calendar, and one tracker that also takes follow-ups.
+check('calendar shows every day', (await page.locator('#schedule [data-day]').count()) === 4);
+check('follow-ups are part of the tracker', (await page.locator('#tracker input[type="tel"]').count()) === 1 && (await page.locator('#follow-ups').count()) === 0);
 
 // The big buttons at the top lead to each part, and the teams section is there.
 const bigButtons = await page.locator('section').first().locator('a').count();
@@ -244,13 +244,13 @@ await page.goto(BASE + '/push/tracker', { waitUntil: 'networkidle' });
 check('old tracker link redirects', new URL(page.url()).pathname.endsWith('/tracker'), page.url());
 check('tracker loads', /Tracker/.test((await page.textContent('h1')) || ''));
 const tiles = await page.locator('main dl > div').count();
-check('tracker shows the lights and follow-ups', tiles === 4, `${tiles} tiles`);
+check('tracker shows every total', tiles === 6, `${tiles} tiles`);
 await page.goto(BASE + '/tracker', { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'Different day' }).click();
 const reportDays = await page.locator('#report select').first().locator('option').count();
 check('reports can be filed for any day this week', reportDays >= 4, `${reportDays} days offered`);
 const plus = await page.locator('#report button[aria-label^="One more"]').count();
-check('every light has a + button', plus === 3, `${plus} buttons`);
+check('every number has a + button', plus === 5, `${plus} buttons`);
 
 // Daily report: with no database configured it queues on the device, which is
 // exactly what a team with no signal would hit.
@@ -259,7 +259,7 @@ const counts = page.locator('#report input[type="number"]');
 await counts.nth(0).fill('12');
 await counts.nth(1).fill('5');
 await counts.nth(2).fill('2');
-await page.getByRole('button', { name: /Send report/ }).click();
+await page.getByRole('button', { name: 'Send', exact: true }).click();
 await page.waitForTimeout(1200);
 const reportDone = ((await page.textContent('#report')) || '').match(/Report received|Saved on your phone/);
 check('daily report submits', !!reportDone, reportDone?.[0]);
@@ -290,7 +290,7 @@ check('a place can be added', !!spotDone, spotDone?.[0]);
 await page.goto(stayUrl, { waitUntil: 'networkidle' });
 await page.locator('#tracker input[required]').fill('Audit Push Reporter');
 await page.locator('#tracker button[aria-label="One more: Green lights"]').click();
-await page.locator('#tracker').getByRole('button', { name: /Send report/ }).click();
+await page.locator('#tracker').getByRole('button', { name: 'Send', exact: true }).click();
 await page.waitForTimeout(1000);
 const pushReport = ((await page.textContent('#tracker')) || '').match(/Report received|Saved on your phone/);
 check('the push page takes a report', !!pushReport, pushReport?.[0]);

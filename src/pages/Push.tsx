@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MessageCircle, ClipboardList, UserPlus, type LucideIcon } from 'lucide-react';
-import { push, outreach, teams, PUSH_EVENT_ID, FIELD_EVENT_ID } from '@/content/push';
+import { MessageCircle, ClipboardList, CalendarDays, type LucideIcon } from 'lucide-react';
+import { push, outreach, teams, PUSH_EVENT_ID, type ScheduleBlock } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
 import { events } from '@/content';
@@ -12,9 +12,8 @@ import { useLiveSpots } from '@/hooks/useLiveSpots';
 import { VenueAddress, venueName } from '@/components/EventCard';
 import { AddToCalendar } from '@/components/EventActions';
 import PushReportForm from '@/components/PushReportForm';
-import QuickFollowUp from '@/components/QuickFollowUp';
-import { LIGHTS } from '@/lib/lights';
-import { flushFollowUps } from '@/lib/followUpStore';
+import { TOTALS } from '@/lib/lights';
+import { flushFollowUps, pendingFollowUps } from '@/lib/followUpStore';
 
 
 
@@ -99,15 +98,13 @@ export default function Push() {
 
   useEffect(() => {
     // Anything captured while offline goes out as soon as the page opens.
-    flushPending().finally(() => setQueued(pendingCount()));
-    flushFollowUps();
+    Promise.allSettled([flushPending(), flushFollowUps()]).finally(() => setQueued(pendingCount() + pendingFollowUps()));
   }, []);
 
   // The forms moved to the tracker; old links to #report and #follow-up follow them.
   useEffect(() => {
     const h = location.hash.slice(1);
-    if (h === 'report') navigate('/tracker', { replace: true });
-    if (h === 'follow-up') navigate('/tracker?tool=follow-up', { replace: true });
+    if (h === 'report' || h === 'follow-up') navigate('/tracker', { replace: true });
   }, [navigate]);
 
   return (
@@ -195,8 +192,8 @@ export default function Push() {
 
           {/* Everything else, one tap each. */}
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Red, yellow, green" primary />
-            <BigButton href="#follow-ups" icon={UserPlus} label="Follow-up" hint="Name and phone" />
+            <BigButton href="#tracker" icon={ClipboardList} label="Report your day" hint="Numbers and follow-ups" primary />
+            <BigButton href="#schedule" icon={CalendarDays} label="Calendar" hint="Four days" />
             {push.signalUrl && <BigButton href={push.signalUrl} icon={MessageCircle} label="Signal chat" hint="Join the group" />}
           </div>
           {event && (
@@ -210,27 +207,45 @@ export default function Push() {
       {queued > 0 && (
         <div className="container-x pt-6">
           <p className="card px-4 py-3 text-sm text-muted">
-            {queued} report{queued > 1 ? 's' : ''} saved on this device, waiting for signal. They will send by themselves.
+            {queued} {queued > 1 ? 'entries' : 'entry'} saved on this device, waiting for signal. They will send by themselves.
           </p>
         </div>
       )}
 
-      {/* The tracker, right here: live totals and the report form. */}
-      <Block id="tracker" eyebrow="Tracker" title="Track your day." lead="Count your red, yellow and green lights and send. The totals update live for everyone." wide>
-        <dl className="grid grid-cols-2 gap-px sm:grid-cols-4 overflow-hidden rounded-xl border border-line bg-line">
-          {LIGHTS.map((l) => (
-            <div key={l.key} className="bg-bg px-2 py-4 text-center">
+      {/* The calendar, short: one line a day. */}
+      <section id="schedule" className="scroll-mt-[calc(var(--header-h)_+_1rem)] border-t border-line">
+        <div className="container-x py-8 md:py-10">
+          <h2 className="eyebrow">Calendar</h2>
+          <ol className="mt-3 divide-y divide-line border-y border-line">
+            {push.schedule.map((d) => (
+              <li key={d.date} data-day={d.date} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                <span className="font-medium">{dayLabel(d.date)}</span>
+                <span className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+                  {d.blocks.map((b: ScheduleBlock) => (
+                    <span key={(b.time ?? '') + b.title} className={b.kind === 'celebrate' ? 'text-accent' : ''}>
+                      {b.time && <span className="tabular-nums">{b.time} </span>}
+                      {b.title}
+                    </span>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* The tracker: live totals, then one form for the numbers and any follow-ups. */}
+      <Block id="tracker" eyebrow="Tracker" title="Track your day." lead="Your numbers and any follow-ups, in one go. The totals update live for everyone." wide>
+        <dl className="grid grid-cols-3 gap-px sm:grid-cols-6 overflow-hidden rounded-xl border border-line bg-line">
+          {TOTALS.map((t) => (
+            <div key={t.key} className="bg-bg px-2 py-4 text-center">
               <dd className="flex items-center justify-center gap-2 text-2xl font-light tabular-nums tracking-tight md:text-3xl">
-                <span className={`h-3 w-3 rounded-full ${l.dot}`} aria-hidden />
-                {all[l.key].toLocaleString('en-US')}
+                {t.dot && <span className={`h-3 w-3 rounded-full ${t.dot}`} aria-hidden />}
+                {all[t.key].toLocaleString('en-US')}
               </dd>
-              <dt className="eyebrow mt-1 !tracking-[0.12em]">{l.plural}</dt>
+              <dt className="eyebrow mt-1 !tracking-[0.08em]">{t.label}</dt>
             </div>
           ))}
-          <div className="bg-bg px-2 py-4 text-center">
-            <dd className="text-2xl font-light tabular-nums tracking-tight md:text-3xl">{all.followups.toLocaleString('en-US')}</dd>
-            <dt className="eyebrow mt-1 !tracking-[0.12em]">Follow-ups</dt>
-          </div>
         </dl>
         <p className="mt-2 text-xs text-faint">
           {status === 'live' ? `Live · updated ${ago} · ` : status === 'offline' ? `No signal · last updated ${ago || 'never'} · ` : ''}
@@ -242,20 +257,13 @@ export default function Push() {
             days={pushDays}
             onSent={() => {
               refresh();
-              setQueued(pendingCount());
+              setQueued(pendingCount() + pendingFollowUps());
             }}
           />
         </div>
         <Link to="/tracker?tool=spot" className="mt-4 inline-block text-sm text-muted underline underline-offset-4 hover:text-fg">
           Add a place to the map in the full tracker
         </Link>
-      </Block>
-
-      {/* Someone who wants a follow-up: their name and number, sent by email. */}
-      <Block id="follow-ups" eyebrow="Follow-ups" title="Met someone who wants a follow-up?" lead="If they're happy to hear from us, add their name and phone number." wide tint>
-        <div className="max-w-3xl">
-          <QuickFollowUp eventFor={(d) => (pushDays.includes(d) ? PUSH_EVENT_ID : FIELD_EVENT_ID)} />
-        </div>
       </Block>
     </>
   );
