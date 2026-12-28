@@ -235,6 +235,7 @@ check('follow-ups are part of the tracker', (await page.locator('#tracker input[
 const bigButtons = await page.locator('section').first().locator('a').count();
 check('push page leads with big buttons', bigButtons >= 3, `${bigButtons} buttons`);
 check('push page has a teams section', (await page.locator('#teams').count()) === 1);
+check('push page has no add-to-calendar button', (await page.getByRole('button', { name: /Add to calendar/ }).count()) === 0);
 check('push page has no registration', (await page.locator('a[href*="/register/"]').count()) === 0);
 // The push page leads to the tracker, where the field forms live.
 check('push page links to the tracker', (await page.locator('a[href$="/tracker"]').count()) > 0);
