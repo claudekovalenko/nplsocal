@@ -8,7 +8,7 @@ import { flushPending, pendingCount, sumTotals, type DayTotals } from '@/lib/pus
 import { useLiveTotals, useAgo, type LiveStatus } from '@/hooks/useLiveTotals';
 import { useOnline } from '@/hooks/useOnline';
 import PushReportForm from '@/components/PushReportForm';
-import FollowUpForm from '@/components/FollowUpForm';
+import QuickFollowUp from '@/components/QuickFollowUp';
 import SpotForm from '@/components/SpotForm';
 import { flushSpots, pendingSpots } from '@/lib/spotsStore';
 
@@ -255,12 +255,11 @@ export default function Tracker() {
         ) : (
           <div id="follow-up" role="tabpanel" className="mt-6">
             <p className="max-w-xl text-sm text-muted">
-              Met someone who wants a Bible study, or to learn to share the gospel? Get their phone number, say what they
-              asked for and where you met them. Tapping Send opens your email with it all written out — just hit send and it
-              goes to the follow-up team.
+              Met someone who wants a follow-up? Add their name and phone number. Send opens your email, ready to go to the
+              follow-up team.
             </p>
             <div className="mt-6">
-              <FollowUpForm days={reportDays} />
+              <QuickFollowUp />
             </div>
           </div>
         )}

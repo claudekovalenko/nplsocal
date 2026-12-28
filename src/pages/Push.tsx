@@ -250,7 +250,7 @@ export default function Push() {
       </Block>
 
       {/* Someone who wants a follow-up: their name and number, sent by email. */}
-      <Block id="follow-ups" eyebrow="Follow-ups" title="Met someone who wants a follow-up?" lead="If they're happy to hear from us, add their name and phone number. It goes by email to the follow-up team." wide tint>
+      <Block id="follow-ups" eyebrow="Follow-ups" title="Met someone who wants a follow-up?" lead="If they're happy to hear from us, add their name and phone number." wide tint>
         <div className="max-w-3xl">
           <QuickFollowUp />
         </div>
