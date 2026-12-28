@@ -27,24 +27,20 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # A public/CNAME file means a custom domain, served from "/".
-      # Otherwise the site lives at https://<owner>.github.io/<repo>/.
-      - name: Resolve base path
-        id: base
-        run: |
-          if [ -f public/CNAME ]; then
-            echo "path=/" >> "$GITHUB_OUTPUT"
-          else
-            echo "path=/${GITHUB_REPOSITORY#*/}/" >> "$GITHUB_OUTPUT"
-          fi
+      # Ask GitHub Pages where the site is served: the custom domain (nplsocal.com,
+      # served from "/") once it is saved in Settings > Pages, otherwise
+      # https://<owner>.github.io/<repo>/. The build follows it, so switching
+      # domains needs no code change, only a redeploy.
+      - id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - run: npm run build
         env:
-          BASE_PATH: ${{ steps.base.outputs.path }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          SITE_URL: ${{ steps.pages.outputs.base_url }}/
 
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
