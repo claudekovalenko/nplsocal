@@ -341,7 +341,7 @@ export const teams: PushTeam[] = [
       { name: 'Don Knabe Park', lat: 33.8664, lon: -118.0742 },
       { name: 'Arnold Cypress Park', lat: 33.8285, lon: -118.0303 },
       { name: 'William Peak Park', lat: 33.8186, lon: -118.0414 },
-      { name: 'Stanton Central Park', lat: 33.803, lon: -117.993 },
+      { name: 'Stanton Central Park', lat: 33.8078, lon: -118 },
       { name: 'Lexington Park', lat: 33.8131, lon: -118.0237 },
       { name: 'El Dorado Park', lat: 33.8155, lon: -118.0868 },
     ],
@@ -385,11 +385,11 @@ export const teams: PushTeam[] = [
   },
   {
     lead: 'Ivan Kovalenko',
-    region: 'North OC (Buena Park, Fullerton, Anaheim)',
-    where: 'The Source OC shopping mall',
-    distance: '10 minute drive',
-    lat: 33.8555,
-    lon: -117.9965,
+    region: 'South LA & Gateway Cities',
+    where: 'Cerritos Mall (Los Cerritos Center)',
+    distance: '15 minute drive',
+    lat: 33.862,
+    lon: -118.094,
   },
   {
     lead: 'Savannah Ly',
@@ -401,11 +401,13 @@ export const teams: PushTeam[] = [
     lon: -118.083,
   },
   {
-    // No spot yet: no pin until lat/lon are added.
     lead: 'Titus',
-    region: 'North OC (Buena Park, Fullerton, Anaheim)',
-    where: 'Near Buena Park',
-    note: 'Exact place to be announced.',
+    region: 'Central & West OC',
+    where: 'Stanton, around Beach Blvd',
+    distance: '10 minute drive',
+    streets: 'Ball Rd to Katella Ave, Western Ave to Dale Ave',
+    lat: 33.8103,
+    lon: -117.993,
   },
 ];
 
