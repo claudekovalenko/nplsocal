@@ -7,7 +7,7 @@ import { LIMITS } from '@/lib/limits';
 import { followUp, teams, teamLabel } from '@/content/push';
 import { EXTRAS, LIGHTS } from '@/lib/lights';
 
-const COUNTERS = [...LIGHTS.map((l) => ({ key: l.key, label: l.plural, hint: l.hint, dot: l.dot })), ...EXTRAS.map((e) => ({ ...e, dot: '' }))];
+const COUNTERS = [...LIGHTS.map((l) => ({ key: l.key, label: l.label, dot: l.dot })), ...EXTRAS.map((e) => ({ key: e.key, label: e.label, dot: '' }))];
 
 /** Your name and area, kept on this phone so the next report is already filled in. */
 const WHO = 'npl:reporter';
@@ -48,7 +48,7 @@ export default function PushReportForm({
     ...remembered(),
   }));
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'queued'>('idle');
-  const [people, setPeople] = useState<FollowUpPerson[]>([emptyPerson()]);
+  const [people, setPeople] = useState<FollowUpPerson[]>([]);
   const [mailto, setMailto] = useState('');
   const [error, setError] = useState('');
   const [otherDay, setOtherDay] = useState(form.day !== today);
@@ -122,7 +122,7 @@ export default function PushReportForm({
           className="btn-secondary mt-6"
           onClick={() => {
             setForm({ ...emptyReport(eventId, form.day), ...remembered() });
-            setPeople([emptyPerson()]);
+            setPeople([]);
             setMailto('');
             setState('idle');
           }}
@@ -134,56 +134,39 @@ export default function PushReportForm({
   }
 
   return (
-    <form onSubmit={submit} className="card space-y-6 p-5 md:p-8">
+    <form onSubmit={submit} className="card space-y-5 p-5 md:p-6">
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block">
           <span className="eyebrow">Your name</span>
           <input required className="field mt-2" value={form.reporter} onChange={(e) => set('reporter', e.target.value)} maxLength={LIMITS.reporter} autoComplete="given-name" />
         </label>
-        {!teams.length && (
-          <label className="block">
-            <span className="eyebrow">Team or area</span>
+        <label className="block">
+          <span className="eyebrow">Your team</span>
+          {teams.length ? (
+            <select className="field mt-2" value={form.area} onChange={(e) => set('area', e.target.value)}>
+              <option value="">Choose your team</option>
+              {teams.map((t, i) => (
+                <option key={teamLabel(t)} value={teamLabel(t)}>
+                  {i + 1}. {t.lead}
+                </option>
+              ))}
+            </select>
+          ) : (
             <input className="field mt-2" value={form.area} onChange={(e) => set('area', e.target.value)} maxLength={LIMITS.area} />
-          </label>
-        )}
+          )}
+        </label>
       </div>
 
-      {teams.length > 0 && (
-        <fieldset>
-          <legend className="eyebrow">Your team</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {teams.map((t, i) => {
-              const label = teamLabel(t);
-              const on = form.area === label;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => set('area', on ? '' : label)}
-                  className={`min-h-10 rounded-full border px-3.5 text-sm transition ${on ? 'border-fg bg-fg text-bg' : 'border-line-strong text-muted hover:text-fg'}`}
-                >
-                  <span className="tabular-nums opacity-60">{i + 1}</span> {t.lead}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-
       <fieldset>
-        <legend className="eyebrow">Today's numbers</legend>
-        <div className="mt-2 grid gap-2">
+        <legend className="sr-only">Today's numbers</legend>
+        <div className="divide-y divide-line border-y border-line">
           {COUNTERS.map((c) => {
             const v = form[c.key];
             return (
-              <div key={c.key} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
+              <div key={c.key} className="flex items-center gap-1 py-1.5">
                 <label htmlFor={`count-${c.key}`} className="flex min-w-0 flex-1 items-center gap-3">
-                  {c.dot && <span className={`h-4 w-4 shrink-0 rounded-full ${c.dot}`} aria-hidden />}
-                  <span>
-                    <span className="block text-sm">{c.label}</span>
-                    <span className="block text-[11px] leading-tight text-faint">{c.hint}</span>
-                  </span>
+                  {c.dot && <span className={`h-3 w-3 shrink-0 rounded-full ${c.dot}`} aria-hidden />}
+                  {c.label}
                 </label>
                 <button
                   type="button"
@@ -220,10 +203,8 @@ export default function PushReportForm({
       </fieldset>
 
       <fieldset>
-        <legend className="eyebrow">
-          Anyone want a follow-up? <span className="normal-case tracking-normal text-faint">(optional)</span>
-        </legend>
-        <div className="mt-2 space-y-2">
+        <legend className="sr-only">Follow-ups</legend>
+        <div className="space-y-2">
           {people.map((p, i) => (
             <div key={i} className="grid gap-2 sm:grid-cols-2">
               <input
@@ -252,25 +233,25 @@ export default function PushReportForm({
             </div>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <p className="text-xs text-faint">Only people who said yes to a call or text. Never shown on the site.</p>
-          {people.length < LIMITS.people && (
-            <button
-              type="button"
-              className="inline-flex min-h-10 items-center gap-1.5 text-sm text-muted hover:text-fg"
-              onClick={() => setPeople((all) => [...all, emptyPerson()])}
-            >
-              <UserPlus className="h-4 w-4" /> Add another person
-            </button>
-          )}
-        </div>
+        {people.length > 0 && (
+          <p className="mt-2 text-xs text-faint">Only people who said yes to a call or text. Never shown on the site.</p>
+        )}
+        {people.length < LIMITS.people && (
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-fg"
+            onClick={() => setPeople((all) => [...all, emptyPerson()])}
+          >
+            <UserPlus className="h-4 w-4" /> {people.length ? 'Add another person' : 'Add a follow-up'}
+          </button>
+        )}
       </fieldset>
 
       <div className="text-sm text-muted">
         {otherDay ? (
           <label className="flex flex-wrap items-center gap-3">
             <span>For</span>
-            <select className="field w-auto" value={form.day} onChange={(e) => set('day', e.target.value)}>
+            <select name="day" className="field w-auto" value={form.day} onChange={(e) => set('day', e.target.value)}>
               {days.map((d) => (
                 <option key={d} value={d}>
                   {dayLabel(d)}
@@ -290,7 +271,7 @@ export default function PushReportForm({
 
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
 
-      <button type="submit" className="btn-primary min-w-40" disabled={state === 'sending'}>
+      <button type="submit" className="btn-primary w-full" disabled={state === 'sending'}>
         {state === 'sending' ? 'Sending…' : 'Send'}
       </button>
     </form>

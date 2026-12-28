@@ -10,8 +10,8 @@ export const LIGHTS = [
 
 /** The other things a team counts, next to the lights. */
 export const EXTRAS = [
-  { key: 'gospelShared', label: 'Gospel shared', hint: 'Times you shared the gospel' },
-  { key: 'prayers', label: 'Prayers', hint: 'People you prayed with' },
+  { key: 'gospelShared', label: 'Gospel shared' },
+  { key: 'prayers', label: 'Prayers' },
 ] as const;
 
 /** Every live total, in the order the tracker shows them. */
