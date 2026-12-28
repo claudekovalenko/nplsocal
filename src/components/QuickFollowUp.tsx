@@ -17,7 +17,8 @@ const savedName = () => {
 const empty = (foundBy = ''): Entry => ({ name: '', phone: '', note: '', foundBy });
 
 /**
- * Name and phone number of someone who wants a follow-up, nothing more.
+ * Name and phone number of someone who wants a follow-up, nothing more. Who sent it
+ * comes from the name remembered by the report form, when there is one.
  * There is no database: Send opens the phone's email app with it written out,
  * so the number is only ever in that email.
  */
@@ -107,35 +108,11 @@ export default function QuickFollowUp() {
           />
         </label>
       </div>
-      <label className="block">
-        <span className="text-sm">
-          Note <span className="text-faint">(optional)</span>
-        </span>
-        <input
-          className="field mt-1.5"
-          placeholder="e.g. wants prayer, open to a Bible study"
-          maxLength={LIMITS.followUpNote}
-          value={form.note}
-          onChange={(e) => set('note', e.target.value)}
-        />
-      </label>
-      <label className="block">
-        <span className="text-sm">
-          Your name <span className="text-faint">(so the follow-up team can ask you)</span>
-        </span>
-        <input
-          className="field mt-1.5"
-          autoComplete="given-name"
-          maxLength={LIMITS.reporter}
-          value={form.foundBy}
-          onChange={(e) => set('foundBy', e.target.value)}
-        />
-      </label>
       <div>
         <button type="submit" className="btn-primary min-w-40">
           <Mail className="h-4 w-4" /> Send follow-up
         </button>
-        <p className="mt-2 text-xs text-faint">Opens your email, written out to {followUp.sendTo}. Only add someone who said yes to a call or text.</p>
+        <p className="mt-2 text-xs text-faint">Opens your email to {followUp.sendTo}. Only add someone who said yes to a call or text.</p>
       </div>
     </form>
   );
