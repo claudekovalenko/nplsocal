@@ -329,6 +329,56 @@ check('tracker offers a group form', trackForm > 0, `${trackForm} fields`);
 await page.goto(BASE + '/push', { waitUntil: 'networkidle' });
 check('push page has no prayer-hour section', (await page.locator('#prayer').count()) === 0);
 
+// 8. People without the app are offered it; people with it are left alone.
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+const phone = async (userAgent, setup) => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent, isMobile: true, hasTouch: true });
+  if (setup) await c.addInitScript(setup);
+  const p = await c.newPage();
+  p.on('pageerror', (e) => jsErrors.push(String(e.message)));
+  return { c, p, bar: p.getByRole('region', { name: 'Get the app' }) };
+};
+{
+  const { c, p, bar } = await phone(IPHONE);
+  await p.goto(BASE + '/push', { waitUntil: 'networkidle' });
+  check('an iPhone is offered the app on the first visit', await bar.isVisible());
+  await bar.getByRole('button', { name: 'How' }).click();
+  check('the offer opens up to the steps', /Add to Home Screen/.test(await bar.innerText()));
+  await p.goto(BASE + '/register/la-metro-gospel-push-2027', { waitUntil: 'networkidle' });
+  check('the registration form does not offer the app', (await bar.count()) === 0);
+  await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await bar.getByRole('button', { name: 'Not now' }).click();
+  await p.reload({ waitUntil: 'networkidle' });
+  check('"Not now" keeps the offer away', (await bar.count()) === 0);
+  await p.evaluate(() => localStorage.setItem('npl:install-hidden-until', String(Date.now() - 1)));
+  await p.reload({ waitUntil: 'networkidle' });
+  check('the offer comes back after the week is up', await bar.isVisible());
+  await c.close();
+}
+{
+  const { c, p, bar } = await phone(IPHONE, () => Object.defineProperty(navigator, 'standalone', { value: true }));
+  await p.goto(BASE + '/push', { waitUntil: 'networkidle' });
+  check('the installed app does not offer itself', (await bar.count()) === 0);
+  await c.close();
+}
+{
+  const { c, p, bar } = await phone(ANDROID);
+  await p.goto(BASE + '/push', { waitUntil: 'networkidle' });
+  await p.evaluate(() => {
+    const e = new Event('beforeinstallprompt', { cancelable: true });
+    e.prompt = async () => { window.__prompted = true; };
+    e.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(e);
+  });
+  await bar.getByRole('button', { name: 'Install' }).click();
+  await bar.waitFor({ state: 'detached' });
+  check('Android installs with one tap', await p.evaluate(() => window.__prompted === true));
+  await c.close();
+}
+
 check('no uncaught errors during journeys', jsErrors.length === 0, jsErrors.join(' | '));
 
 await browser.close();
