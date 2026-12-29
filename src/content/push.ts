@@ -417,3 +417,13 @@ export const teamLabel = (t: PushTeam) => `${t.lead} · ${t.where}`;
 /** Every pin a team puts on the map: its stops, or its one place. */
 export const teamPins = (t: PushTeam): TeamStop[] =>
   t.stops ?? (t.lat !== undefined && t.lon !== undefined ? [{ name: t.where, lat: t.lat, lon: t.lon, note: t.streets }] : []);
+
+/** Ideas for a rainy day: the malls closest to the check-in, nearest first. */
+export const rainPlaces: { name: string; city: string }[] = [
+  { name: 'Los Cerritos Center', city: 'Cerritos' },
+  { name: 'Asian Garden Mall', city: 'Westminster' },
+  { name: 'Lakewood Center', city: 'Lakewood' },
+  { name: 'Brea Mall', city: 'Brea' },
+  { name: 'MainPlace Mall', city: 'Santa Ana' },
+  { name: 'Stonewood Center', city: 'Downey' },
+];

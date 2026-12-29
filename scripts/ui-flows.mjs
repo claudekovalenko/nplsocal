@@ -329,6 +329,9 @@ check('tracker offers a group form', trackForm > 0, `${trackForm} fields`);
 await page.goto(BASE + '/push', { waitUntil: 'networkidle' });
 check('push page has no prayer-hour section', (await page.locator('#prayer').count()) === 0);
 
+await page.getByRole('button', { name: 'If it rains' }).click();
+check('choosing If it rains lists nearby malls with directions', (await page.locator('#rain a[href*="maps.google.com"]:visible').count()) === 6);
+
 // 8. People without the app are offered it; people with it are left alone.
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';

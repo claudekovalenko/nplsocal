@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MessageCircle, ClipboardList, CalendarDays, type LucideIcon } from 'lucide-react';
-import { push, outreach, teams, PUSH_EVENT_ID, type ScheduleBlock } from '@/content/push';
+import { push, outreach, teams, rainPlaces, PUSH_EVENT_ID, type ScheduleBlock } from '@/content/push';
 
 const PushMap = lazy(() => import('@/components/PushMap'));
 import { events } from '@/content';
@@ -89,6 +89,7 @@ export default function Push() {
   const [queued, setQueued] = useState(0);
   const { spots } = useLiveSpots([PUSH_EVENT_ID]);
   const [focus, setFocus] = useState<number | null>(null);
+  const [list, setList] = useState<'teams' | 'rain'>('teams');
   const { rows, status, updatedAt, refresh } = useLiveTotals(PUSH_EVENT_ID);
   const ago = useAgo(updatedAt);
   const all = sumTotals(rows);
@@ -135,12 +136,50 @@ export default function Push() {
 
             {/* The teams, numbered like their pins. Tap one to pick it out on the map. */}
             <div className="min-w-0">
+              <div role="group" aria-label="What to show" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-line p-1">
+                {(
+                  [
+                    ['teams', 'Teams'],
+                    ['rain', 'If it rains'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={list === key}
+                    onClick={() => {
+                      setList(key);
+                      setFocus(null);
+                    }}
+                    className={`min-h-11 rounded-lg text-sm font-medium transition ${list === key ? 'bg-fg text-bg' : 'text-muted hover:text-fg'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <p className="text-sm text-muted">
-                Everything runs out of {outreach.base.name}. At 12pm each team heads out with its lead. Tap a team to see it on
-                the map.
+                {list === 'rain'
+                  ? 'Some ideas for indoor places close by. Tap one for directions.'
+                  : `Everything runs out of ${outreach.base.name}. At 12pm each team heads out with its lead. Tap a team to see it on the map.`}
               </p>
-              {teams.length ? (
-                <ol className="mt-3 space-y-2 lg:max-h-[calc(min(72vh,640px)_-_3.5rem)] lg:overflow-y-auto lg:pr-1">
+              {list === 'rain' ? (
+                <ul id="rain" className="mt-3 space-y-2">
+                  {rainPlaces.map((m) => (
+                    <li key={m.name}>
+                      <a
+                        href={`https://maps.google.com/?q=${encodeURIComponent(`${m.name}, ${m.city}, CA`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block rounded-xl border border-line px-3.5 py-3 transition hover:border-line-strong"
+                      >
+                        <span className="block font-medium leading-tight">{m.name}</span>
+                        <span className="block text-sm text-muted">{m.city}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : teams.length ? (
+                <ol className="mt-3 space-y-2 lg:max-h-[calc(min(72vh,640px)_-_8rem)] lg:overflow-y-auto lg:pr-1">
                   {teams.map((t, i) => {
                     const on = focus === i + 1;
                     return (
