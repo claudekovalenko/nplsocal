@@ -335,16 +335,11 @@ export const teams: PushTeam[] = [
   },
   {
     lead: 'Ben',
-    region: 'Central & West OC',
-    where: 'Parks around the church',
-    stops: [
-      { name: 'Don Knabe Park', lat: 33.8664, lon: -118.0742 },
-      { name: 'Arnold Cypress Park', lat: 33.8285, lon: -118.0303 },
-      { name: 'William Peak Park', lat: 33.8186, lon: -118.0414 },
-      { name: 'Stanton Central Park', lat: 33.8078, lon: -118 },
-      { name: 'Lexington Park', lat: 33.8131, lon: -118.0237 },
-      { name: 'El Dorado Park', lat: 33.8155, lon: -118.0868 },
-    ],
+    region: 'South LA & Gateway Cities',
+    where: 'Lakewood Mall (Lakewood Center)',
+    distance: '20 minute drive',
+    lat: 33.8515,
+    lon: -118.1405,
   },
   {
     lead: 'Bear',
