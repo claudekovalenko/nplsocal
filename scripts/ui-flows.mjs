@@ -266,6 +266,14 @@ await page.waitForTimeout(1200);
 const reportDone = ((await page.textContent('#report')) || '').match(/Report received|Saved on your phone/);
 check('daily report submits', !!reportDone, reportDone?.[0]);
 
+// A testimony can go in by itself, with nothing counted.
+await page.getByRole('button', { name: 'Send another' }).click();
+await page.locator('#report textarea[name="testimony"]').fill('  Audit testimony.  ');
+await page.getByRole('button', { name: 'Send', exact: true }).click();
+await page.getByText(/Report received|Saved on your phone/).waitFor({ timeout: 5000 });
+const savedStory = await page.evaluate(() => JSON.parse(localStorage.getItem('npl:pending-reports') ?? '[]').at(-1)?.story);
+check('a testimony can be sent on its own', savedStory === 'Audit testimony.', savedStory);
+
 // Add a place: two taps, region then Add. The map is optional and still pins
 // a spot when opened. Saved on the device here, since the audit build has no database.
 await page.goto(BASE + '/tracker?tool=spot', { waitUntil: 'networkidle' });

@@ -66,8 +66,9 @@ export default function PushReportForm({
     e.preventDefault();
     const found = people.filter((p) => p.phone.trim());
     const counted = COUNTERS.some((c) => form[c.key] > 0);
-    if (!counted && !found.length) {
-      setError('Count something or add a follow-up before sending.');
+    const story = form.story.trim();
+    if (!counted && !found.length && !story) {
+      setError('Count something, add a follow-up or share a testimony before sending.');
       return;
     }
     setError('');
@@ -81,7 +82,7 @@ export default function PushReportForm({
     setMailto(mail);
     if (mail) window.location.href = mail;
     const sent = await Promise.all([
-      ...(counted ? [submitReport({ ...form, eventId: event })] : []),
+      ...(counted || story ? [submitReport({ ...form, story, eventId: event })] : []),
       ...found.map((p) =>
         saveFollowUp({
           id: uid(),
@@ -263,6 +264,22 @@ export default function PushReportForm({
           </button>
         )}
       </fieldset>
+
+      <label className="block">
+        <span className="text-xl leading-tight">Testimony</span>
+        <span className="mt-0.5 block text-sm text-muted">Optional. What did you see God do today? A sentence or two is plenty.</span>
+        <textarea
+          name="testimony"
+          rows={3}
+          className="field mt-3"
+          maxLength={600}
+          value={form.story}
+          onChange={(e) => set('story', e.target.value)}
+        />
+        <span className="mt-2 block text-xs text-muted">
+          Goes to the organizers, not on the site. Please leave out last names and phone numbers.
+        </span>
+      </label>
 
       <div className="text-sm text-muted">
         {otherDay ? (
