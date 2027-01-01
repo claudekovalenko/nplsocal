@@ -9,6 +9,7 @@ import { dayLabel, eventDays, formatRange } from '@/lib/format';
 import { flushPending, pendingCount, sumTotals } from '@/lib/pushStore';
 import { useLiveTotals, useAgo } from '@/hooks/useLiveTotals';
 import { useLiveSpots } from '@/hooks/useLiveSpots';
+import { useTeamResults } from '@/hooks/useTeamResults';
 import { VenueAddress, venueName } from '@/components/EventCard';
 import PushReportForm from '@/components/PushReportForm';
 import { TOTALS } from '@/lib/lights';
@@ -89,12 +90,22 @@ export default function Push() {
   const [queued, setQueued] = useState(0);
   const { spots } = useLiveSpots([PUSH_EVENT_ID]);
   const [focus, setFocus] = useState<number | null>(null);
-  const [list, setList] = useState<'teams' | 'rain'>('teams');
+  const [list, setList] = useState<'teams' | 'rain' | 'results'>('teams');
+  const [resultDay, setResultDay] = useState<string | null>(null);
+  const team = useTeamResults(PUSH_EVENT_ID, list === 'results', resultDay);
   const { rows, status, updatedAt, refresh } = useLiveTotals(PUSH_EVENT_ID);
   const ago = useAgo(updatedAt);
   const all = sumTotals(rows);
   const pushDays = useMemo(() => (event ? eventDays(event.start, event.end) : push.schedule.map((d) => d.date)), [event]);
   const navigate = useNavigate();
+  const ranked = team.results.map((r, i) => ({ r, n: i + 1, t: teams[i] })).sort((a, b) => b.r.gospelShared - a.r.gospelShared || b.r.prayers - a.r.prayers || a.n - b.n);
+  const circles = useMemo(() => team.results.map((r) => (r.reports || r.followups ? r.gospelShared : null)), [JSON.stringify(team.results)]);
+
+  /** A circle on the map opens that team in the list, and brings it into view. */
+  const openTeam = (n: number) => {
+    setFocus(n);
+    requestAnimationFrame(() => document.getElementById(`result-${n}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
 
   useEffect(() => {
     // Anything captured while offline goes out as soon as the page opens.
@@ -131,16 +142,17 @@ export default function Push() {
           <span id="field" className="block" />
           <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <Suspense fallback={<div className="h-[min(72vh,640px)] rounded-xl border border-line" />}>
-              <PushMap live={spots} focus={focus} teamList={false} />
+              <PushMap live={spots} focus={focus} teamList={false} results={list === 'results' ? circles : undefined} onTeam={openTeam} />
             </Suspense>
 
             {/* The teams, numbered like their pins. Tap one to pick it out on the map. */}
             <div className="min-w-0">
-              <div role="group" aria-label="What to show" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-line p-1">
+              <div role="group" aria-label="What to show" className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-line p-1">
                 {(
                   [
                     ['teams', 'Teams'],
                     ['rain', 'If it rains'],
+                    ['results', 'Results'],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -160,6 +172,8 @@ export default function Push() {
               <p className="text-sm text-muted">
                 {list === 'rain'
                   ? 'Some ideas for indoor places close by. Tap one for directions.'
+                  : list === 'results'
+                  ? 'What each team has turned in so far. Tap one for its totals.'
                   : `Everything runs out of ${outreach.base.name}. At 12pm each team heads out with its lead. Tap a team to see it on the map.`}
               </p>
               {list === 'rain' ? (
@@ -178,6 +192,77 @@ export default function Push() {
                     </li>
                   ))}
                 </ul>
+              ) : list === 'results' ? (
+                <div id="results" className="mt-3">
+                  <label className="flex items-center gap-3 text-sm">
+                    <span className="text-muted">Show</span>
+                    <select className="field w-auto" value={resultDay ?? ''} onChange={(e) => setResultDay(e.target.value || null)}>
+                      <option value="">The whole push</option>
+                      {pushDays.map((d) => (
+                        <option key={d} value={d}>
+                          {dayLabel(d)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {team.failed && (
+                    <p className="mt-3 text-sm text-muted">
+                      {team.empty ? 'The results could not load. They will show when you have signal.' : 'No signal right now. These are the last numbers this phone saw.'}
+                    </p>
+                  )}
+                  <ol className="mt-3 space-y-2 lg:max-h-[calc(min(72vh,640px)_-_10.5rem)] lg:overflow-y-auto lg:pr-1">
+                    {ranked.map(({ r, n, t }) => {
+                      const on = focus === n;
+                      const any = r.reports > 0 || r.followups > 0;
+                      return (
+                        <li key={t.lead} id={`result-${n}`} className="scroll-mb-24 scroll-mt-[calc(var(--header-h)_+_1rem)]">
+                          <button
+                            type="button"
+                            aria-expanded={on}
+                            onClick={() => setFocus(on ? null : n)}
+                            className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${on ? 'border-fg/50 bg-fg/5' : 'border-line hover:border-line-strong'}`}
+                          >
+                            <span className="flex items-center justify-between gap-3">
+                              <span className="min-w-0">
+                                <span className="block font-medium leading-tight">{t.lead}</span>
+                                <span className="block text-sm text-muted">{t.where}</span>
+                              </span>
+                              <span className="shrink-0 text-right">
+                                {any ? (
+                                  <>
+                                    <span className="block text-lg leading-tight tabular-nums">{r.gospelShared}</span>
+                                    <span className="block text-xs text-muted">shared</span>
+                                  </>
+                                ) : (
+                                  <span className="text-xs text-muted">{team.loading ? 'Loading' : 'No reports'}</span>
+                                )}
+                              </span>
+                            </span>
+                            {on && any && (
+                              <span className="mt-3 grid grid-cols-3 gap-y-3 border-t border-line pt-3 text-center">
+                                {[...TOTALS.slice(3), ...TOTALS.slice(0, 3)].map((c) => (
+                                  <span key={c.key}>
+                                    <span className="block text-xl tabular-nums leading-tight">{r[c.key]}</span>
+                                    <span className="flex items-center justify-center gap-1.5 text-xs text-muted">
+                                      {c.dot && <span className={`h-2 w-2 rounded-full ${c.dot}`} />}
+                                      {c.label}
+                                    </span>
+                                  </span>
+                                ))}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  {team.noTeam.reports > 0 && (
+                    <p className="mt-3 text-xs text-muted">
+                      Not on the map: {team.noTeam.reports} {team.noTeam.reports === 1 ? 'report' : 'reports'} with no team, gospel shared{' '}
+                      {team.noTeam.gospelShared}, prayers {team.noTeam.prayers}.
+                    </p>
+                  )}
+                </div>
               ) : teams.length ? (
                 <ol className="mt-3 space-y-2 lg:max-h-[calc(min(72vh,640px)_-_8rem)] lg:overflow-y-auto lg:pr-1">
                   {teams.map((t, i) => {

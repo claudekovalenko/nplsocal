@@ -14,7 +14,10 @@ const WHO = 'npl:reporter';
 function remembered(): Partial<PushReport> {
   try {
     const w = JSON.parse(localStorage.getItem(WHO) ?? '{}');
-    return { reporter: String(w.reporter ?? ''), area: String(w.area ?? '') };
+    // A team that moved is still the same team: match on its lead, not its place.
+    const area = String(w.area ?? '');
+    const team = teams.find((t) => area.startsWith(`${t.lead} · `));
+    return { reporter: String(w.reporter ?? ''), area: team ? teamLabel(team) : area };
   } catch {
     return {};
   }
@@ -143,13 +146,14 @@ export default function PushReportForm({
         <label className="block">
           <span className="eyebrow">Your team</span>
           {teams.length ? (
-            <select className="field mt-2" value={form.area} onChange={(e) => set('area', e.target.value)}>
+            <select required name="team" className="field mt-2" value={form.area} onChange={(e) => set('area', e.target.value)}>
               <option value="">Choose your team</option>
               {teams.map((t, i) => (
                 <option key={teamLabel(t)} value={teamLabel(t)}>
                   {i + 1}. {t.lead}
                 </option>
               ))}
+              <option value="No team">Not with a team</option>
             </select>
           ) : (
             <input className="field mt-2" value={form.area} onChange={(e) => set('area', e.target.value)} maxLength={LIMITS.area} />
