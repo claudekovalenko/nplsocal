@@ -83,6 +83,8 @@ export default function PushMap({
   pick,
   focus = null,
   teamList = true,
+  results,
+  onTeam,
 }: {
   /** Spots teams have added, from the database. */
   live?: Spot[];
@@ -90,6 +92,10 @@ export default function PushMap({
   focus?: number | null;
   /** The numbered list of teams under the map. Off when the page shows its own. */
   teamList?: boolean;
+  /** Results mode: gospel shared by each team, in team order; null for no reports yet. */
+  results?: (number | null)[];
+  /** A team's circle was tapped (1-based). */
+  onTeam?: (n: number) => void;
   /** Pick mode: tapping the map reports a point instead of zooming to a region. */
   pick?: { point: [number, number] | null; onPick: (lat: number, lon: number) => void };
 }) {
@@ -206,6 +212,57 @@ export default function PushMap({
   // height, whichever is tighter; width is close enough for sizing pins.)
   const unit = Number(viewBox.split(' ')[2]) / px;
 
+  // Results: one circle a team, bigger for more, nudged apart where they would
+  // cover each other or the check-in (several teams work around the church).
+  const bubbles = useMemo(() => {
+    if (!results || !teamBox) return null;
+    const [vx, vy, vw, vh] = teamBox;
+    const u = vw / px;
+    const small = px < 500;
+    const list = teams.flatMap((t, i) => {
+      const at = teamPins(t)[0];
+      if (!at) return [];
+      const [x, y] = PROJ([at.lat, at.lon]);
+      const n = results[i] ?? null;
+      return [{ n, team: i + 1, lead: t.lead, x, y, r: ((small ? 11 : 12) + (small ? 2.2 : 3.2) * Math.min(Math.sqrt(n ?? 0), 7)) * u }];
+    });
+    const base = { x: bx, y: by, r: 9 * u };
+    for (let step = 0; step < 120; step++) {
+      for (let i = 0; i < list.length; i++) {
+        for (const b of [base, ...list.slice(i + 1)]) {
+          const a = list[i];
+          const dx = a.x - b.x || 0.01;
+          const dy = a.y - b.y || 0.01;
+          const d = Math.hypot(dx, dy);
+          const push = a.r + b.r + 3 * u - d;
+          if (push <= 0) continue;
+          // The check-in stays put; two teams share the move.
+          const k = b === base ? 1 : 0.5;
+          a.x += (dx / d) * push * k;
+          a.y += (dy / d) * push * k;
+          if (b !== base) {
+            b.x -= (dx / d) * push * k;
+            b.y -= (dy / d) * push * k;
+          }
+        }
+      }
+      for (const a of list) {
+        a.x = Math.min(Math.max(a.x, vx + a.r + 2 * u), vx + vw - a.r - 2 * u);
+        a.y = Math.min(Math.max(a.y, vy + a.r + 2 * u), vy + vh - a.r - 2 * u);
+      }
+    }
+    // Names go on the side with more room.
+    return list.map((a) => {
+      const near = [base, ...list.filter((b) => b !== a)].filter((b) => Math.abs(b.y - a.y) < b.r + 8 * u);
+      const gap = (side: 1 | -1) =>
+        Math.min(
+          side > 0 ? vx + vw - a.x - a.r : a.x - a.r - vx,
+          ...near.filter((b) => (b.x - a.x) * side > 0).map((b) => Math.abs(b.x - a.x) - a.r - b.r),
+        );
+      return { ...a, side: gap(1) >= gap(-1) ? (1 as const) : (-1 as const) };
+    });
+  }, [results, teamBox, px, bx, by]);
+
   const onMapClick = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!pick) return;
     const svg = e.currentTarget;
@@ -246,7 +303,7 @@ export default function PushMap({
             <path
               key={s.i}
               d={s.d}
-              onClick={() => !pick && i !== undefined && setPicked(pushRegions[i] === picked ? null : pushRegions[i])}
+              onClick={() => !pick && !bubbles && i !== undefined && setPicked(pushRegions[i] === picked ? null : pushRegions[i])}
               style={{
                 // Places outside the push stay plain land.
                 fill: i === undefined ? 'var(--land)' : HUES[i % HUES.length],
@@ -307,7 +364,7 @@ export default function PushMap({
 
         {/* Where teams have been */}
         {pins
-          .filter((p) => !zoomTo || p.region === zoomTo)
+          .filter((p) => (!zoomTo || p.region === zoomTo) && !bubbles)
           // The picked-out team draws last, on top of the others.
           .sort((a, b) => Number(!!focus && a.team === focus) - Number(!!focus && b.team === focus))
           .map((p) => {
@@ -373,6 +430,52 @@ export default function PushMap({
           <title>{`Check-in: ${outreach.base.name}`}</title>
         </g>
 
+        {/* What each team turned in */}
+        {bubbles &&
+          [...bubbles]
+            .sort((a, b) => Number(a.team === focus) - Number(b.team === focus))
+            .map((a) => {
+              const on = a.team === focus;
+              return (
+                <g
+                  key={a.team}
+                  data-team={a.team}
+                  transform={`translate(${a.x} ${a.y})`}
+                  className="cursor-pointer"
+                  onClick={() => onTeam?.(a.team)}
+                >
+                  <circle r={Math.max(a.r, 16 * unit)} fill="transparent" />
+                  <circle
+                    r={a.r}
+                    style={{
+                      fill: a.n === null ? 'var(--bg)' : 'var(--hit)',
+                      stroke: on ? 'var(--fg)' : a.n === null ? 'var(--hit)' : 'var(--bg)',
+                      strokeWidth: on ? 3 : 1.5,
+                      strokeDasharray: a.n === null && !on ? '3 3' : undefined,
+                      vectorEffect: 'non-scaling-stroke',
+                    }}
+                  />
+                  {a.n !== null && (
+                    <text y={4.6 * unit} textAnchor="middle" style={{ fontSize: 13 * unit, fontWeight: 700, fill: '#0b1a2b' }}>
+                      {a.n}
+                    </text>
+                  )}
+                  {(on || px >= 500) && (
+                    <text
+                      x={a.side * (a.r + 6 * unit)}
+                      y={4 * unit}
+                      textAnchor={a.side > 0 ? 'start' : 'end'}
+                      className="fill-fg"
+                      style={{ fontSize: 12 * unit, fontWeight: 600, paintOrder: 'stroke', stroke: 'var(--bg)', strokeWidth: 3 * unit, strokeLinejoin: 'round' }}
+                    >
+                      {a.lead}
+                    </text>
+                  )}
+                  <title>{a.n === null ? `${a.lead}: no reports yet` : `${a.lead}: gospel shared ${a.n}`}</title>
+                </g>
+              );
+            })}
+
         {/* The pin being placed */}
         {pickXY && (
           <g transform={`translate(${pickXY[0]} ${pickXY[1]})`} className="pointer-events-none">
@@ -389,7 +492,7 @@ export default function PushMap({
         {!pick && (
           <span className="flex items-center gap-2">
             <span className="inline-block h-3 w-3 rounded-full border" style={{ background: 'var(--hit)', borderColor: 'var(--hit-line)' }} />
-            {pins.length ? `${pins.length} place${pins.length === 1 ? '' : 's'} teams are going` : 'Places teams are going'}
+            {results ? 'Bigger circle: gospel shared more' : pins.length ? `${pins.length} place${pins.length === 1 ? '' : 's'} teams are going` : 'Places teams are going'}
           </span>
         )}
       </div>
@@ -475,7 +578,9 @@ export default function PushMap({
         </div>
       )}
       <p className="mt-3 text-xs text-faint">
-        {teams.length
+        {results
+          ? 'The number is how many times the gospel was shared. A dashed circle has no reports yet.'
+          : teams.length
           ? 'Every team starts at the check-in in Buena Park. The numbers match the list of teams.'
           : pins.length
             ? 'Tap a region to zoom in and see each team.'

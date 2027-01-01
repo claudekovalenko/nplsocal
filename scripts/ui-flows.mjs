@@ -256,6 +256,7 @@ check('every number has a + button', plus === 5, `${plus} buttons`);
 // Daily report: with no database configured it queues on the device, which is
 // exactly what a team with no signal would hit.
 await page.locator('#report input[required]').fill('Audit Reporter');
+await page.locator('#report select[name="team"]').selectOption({ index: 1 });
 const counts = page.locator('#report input[type="number"]');
 await counts.nth(0).fill('12');
 await counts.nth(1).fill('5');
@@ -329,6 +330,12 @@ check('tracker offers a group form', trackForm > 0, `${trackForm} fields`);
 await page.goto(BASE + '/push', { waitUntil: 'networkidle' });
 check('push page has no prayer-hour section', (await page.locator('#prayer').count()) === 0);
 
+await page.getByRole('button', { name: 'Results' }).click();
+const circles = await page.locator('.praymap [data-team]').count();
+const resultRows = await page.locator('#results ol > li').count();
+check('results show every team on the map and in the list', circles === resultRows && circles > 0, `${circles} circles, ${resultRows} rows`);
+await page.locator('.praymap [data-team="1"] circle').last().click();
+check('tapping a circle opens that team', (await page.locator('#result-1 button[aria-expanded="true"]').count()) === 1);
 await page.getByRole('button', { name: 'If it rains' }).click();
 check('choosing If it rains lists nearby malls with directions', (await page.locator('#rain a[href*="maps.google.com"]:visible').count()) === 6);
 
